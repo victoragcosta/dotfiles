@@ -67,6 +67,20 @@
       pkgs.ckan
     ];
 
+    networking.firewall = {
+      allowedUDPPorts = [
+        19132
+        7551
+      ];
+      # Se você usa o modo LAN do BedrockOnLinux, também pode precisar liberar uma faixa de portas UDP dinâmica
+      allowedUDPPortRanges = [
+        {
+          from = 19133;
+          to = 19200;
+        }
+      ];
+    };
+
     environment.systemPackages = with pkgs; [
       # Package that helps games run with priority
       gamemode
