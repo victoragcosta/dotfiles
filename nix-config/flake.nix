@@ -17,6 +17,8 @@
       inputs.home-manager.follows = "home-manager";
     };
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
+    # Minecraft Bedrock launcher for Linux
+    bedrock-on-linux.url = "github:Wyze3306/BedrockOnLinux";
   };
 
   outputs =
