@@ -17,11 +17,23 @@ vim.pack.add {
 require('codecompanion').setup {
 	interactions = {
 		background = {
+			-- Every background request (titles, the tool judge, ...) uses the
+			-- personal DeepSeek key: it has credit, `deepseek_work` does not.
+			adapter = 'deepseek',
 			gates = {
 				judge = {
 					enabled = true,
-					-- Judge non-safe commands with the personal DeepSeek adapter.
-					adapter = 'deepseek',
+					-- The judge decodes the reply as JSON. DeepSeek can't form
+					-- OpenAI-style `json_schema` responses, so the adapter emits
+					-- `response_format = { type = "json_object" }` instead and
+					-- the prompt pins the shape the judge expects.
+					opts = {
+						system_prompt = function(default)
+							return default
+								.. '\n\nRespond with raw json only, using exactly this shape:\n'
+								.. '{"safe": true, "reason": "short explanation"}'
+						end,
+					},
 				},
 			},
 		},
@@ -182,6 +194,19 @@ require('codecompanion').setup {
 				-- for the manual save action instead.
 				save_chat_keymap = 'gS',
 				auto_save = true,
+				-- Titles and summaries default to the chat adapter
+				-- (`deepseek_work`, which has no credit), so pin them to the
+				-- personal DeepSeek adapter.
+				title_generation_opts = {
+					adapter = 'deepseek',
+					model = 'deepseek-v4-flash',
+				},
+				summary = {
+					generation_opts = {
+						adapter = 'deepseek',
+						model = 'deepseek-v4-flash',
+					},
+				},
 			},
 		},
 	},
@@ -191,6 +216,36 @@ require('codecompanion').setup {
 				return require('codecompanion.adapters').extend('deepseek', {
 					env = {
 						api_key = 'file:~/dotfiles/.deepseek_api_key.local',
+					},
+					-- Background tasks request a structured response. DeepSeek
+					-- supports `json_object`, not OpenAI's `json_schema`, so
+					-- translate the request instead of sending a schema.
+					opts = { can_form_structured_outputs = true },
+					handlers = {
+						-- codecompanion-history still reads the legacy flat
+						-- `chat_output` handler for titles and summaries. v20
+						-- renamed it to `response.parse_chat` and passes args as a
+						-- table, so bridge the two.
+						chat_output = function(self, data)
+							return require('codecompanion.adapters').call_handler(
+								self,
+								'parse_chat',
+								{
+									data = data,
+								}
+							)
+						end,
+						request = {
+							-- v20 passes handler arguments as a table:
+							-- { schema = ... }. Only add the format when a schema
+							-- was actually requested (judge, core titles).
+							build_structured_output = function(_, args)
+								if not args or not args.schema then
+									return nil
+								end
+								return { response_format = { type = 'json_object' } }
+							end,
+						},
 					},
 				})
 			end,
