@@ -8,11 +8,23 @@ vim.pack.add {
 		src = github 'olimorris/codecompanion.nvim',
 		version = vim.version.range '^19.0.0',
 	},
+	{
+		src = github 'ravitemer/codecompanion-history.nvim',
+	},
 }
 
 -- Somewhere in your config
 require('codecompanion').setup {
 	interactions = {
+		background = {
+			gates = {
+				judge = {
+					enabled = true,
+					-- Judge non-safe commands with the personal DeepSeek adapter.
+					adapter = 'deepseek',
+				},
+			},
+		},
 		chat = {
 			tools = {
 				['web_search'] = {
@@ -39,10 +51,139 @@ require('codecompanion').setup {
 						require_confirmation_after = false,
 					},
 				},
+				['run_command'] = {
+					opts = {
+						judge = true,
+						-- Commands which can run without approval in auto mode.
+						-- Matching is prefix-based, so these also allow extra arguments.
+						safe_commands = {
+							-- Filesystem / navigation
+							'ls',
+							'pwd',
+							'tree',
+							'stat',
+							'file',
+							'wc',
+							'head',
+							'tail',
+							'cat',
+							'diff',
+							'du',
+							'df',
+							'which',
+
+							-- Search
+							'rg',
+							'grep',
+
+							-- Git (read-only subcommands)
+							'git status',
+							'git diff',
+							'git log',
+							'git show',
+							'git blame',
+							'git describe',
+							'git rev-parse',
+							'git rev-list',
+							'git reflog',
+							'git shortlog',
+							'git ls-files',
+							'git ls-tree',
+							'git cat-file',
+							'git grep',
+							'git merge-base',
+							'git check-ignore',
+							'git stash list',
+							'git remote -v',
+							'git config --get',
+							'git worktree list',
+
+							-- Node / project scripts
+							'node --version',
+							'pnpm --version',
+							'pnpm list',
+							'pnpm why',
+							'pnpm outdated',
+							'pnpm licenses list',
+							'pnpm store path',
+							'pnpm config get',
+							'pnpm type-check',
+							'pnpm typecheck',
+							'pnpm lint',
+							'pnpm lint:eslint',
+							'pnpm lint:prettier',
+							'pnpm codegen',
+							'pnpm prisma generate',
+							'pnpm prisma validate',
+							'pnpm format',
+							'pnpm format:eslint',
+							'pnpm format:prettier',
+							'pnpm exec tsc --noEmit',
+
+							-- Nix (inspection only)
+							'nix config show',
+							'nix flake metadata',
+							'nix flake show',
+							'nix profile list',
+							'nix search',
+							'nix store path-info',
+
+							-- Diagnostics
+							'whoami',
+							'id',
+							'ps aux',
+							'ss -tulpn',
+							'ip addr show',
+							'ip route show',
+							'jq',
+							'sha256sum',
+							'md5sum',
+						},
+					},
+				},
+				opts = {
+					-- safe_commands is only honoured in auto mode. Unsafe commands
+					-- still prompt because run_command has `judge = false`.
+					approval_mode = 'auto',
+				},
 			},
 			adapter = 'deepseek_work',
+			opts = {
+				context_management = {
+					compaction = {
+						-- Summarise with DeepSeek even when another adapter is active.
+						adapter = 'deepseek',
+					},
+				},
+			},
 		},
 		inline = { adapter = 'deepseek_work' },
+	},
+	mcp = {
+		servers = {
+			-- These wrappers come from nix-config/home/programs/mcp-servers.nix
+			-- and inherit Neovim's cwd, so project-specific servers see the
+			-- right directory.
+			next = { cmd = { 'mcp-next' } },
+			shadcn = { cmd = { 'mcp-shadcn' } },
+			mongo = { cmd = { 'mcp-mongo' } },
+		},
+		opts = {
+			-- Auto-start these and add their tools to every chat.
+			-- Toggle servers at runtime with the /mcp slash command.
+			default_servers = { 'mongo', 'shadcn', 'next' },
+		},
+	},
+	extensions = {
+		history = {
+			enabled = true,
+			opts = {
+				-- `gs` is CodeCompanion's system prompt toggle, so use `gS`
+				-- for the manual save action instead.
+				save_chat_keymap = 'gS',
+				auto_save = true,
+			},
+		},
 	},
 	adapters = {
 		http = {
@@ -79,6 +220,42 @@ require('codecompanion').setup {
 		},
 	},
 }
+
+-- Fork the current chat into a new buffer and immediately open the adapter
+-- picker, so the same conversation can continue on another provider.
+local function fork_chat_and_change_adapter()
+	local cc = require 'codecompanion'
+	local chat = cc.last_chat()
+
+	if not chat or vim.tbl_isempty(chat.messages or {}) then
+		vim.notify(
+			'No CodeCompanion chat to fork',
+			vim.log.levels.WARN,
+			{ title = 'CodeCompanion' }
+		)
+		return
+	end
+
+	local fork =
+		require 'codecompanion.interactions.chat.slash_commands.builtin.fork'
+	local fork_config =
+		require('codecompanion.config').interactions.chat.slash_commands.fork
+
+	fork
+		.new({ Chat = chat, config = fork_config })
+		:output('Fork of: ' .. (chat.title or ('Chat ' .. chat.id)))
+
+	local forked = cc.last_chat()
+	if forked and forked ~= chat then
+		require('codecompanion.interactions.chat.keymaps.change_adapter').callback(
+			forked
+		)
+	end
+end
+
+vim.keymap.set('n', '<leader>cf', fork_chat_and_change_adapter, {
+	desc = 'Fork CodeCompanion chat and change adapter',
+})
 
 vim.keymap.set(
 	{ 'n', 'v' },
