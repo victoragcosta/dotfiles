@@ -29,5 +29,11 @@ in
     # No `--readOnly`: the dev database must accept writes (creates, updates,
     # deletes). `MDB_MCP_READ_ONLY` is left unset, which defaults to false.
     (mkMcpWrapper "mcp-mongo" "mongodb-mcp-server@latest")
+
+    # The hub that mcphub.nvim (the CodeCompanion extension) spawns. Pinned on
+    # purpose: mcphub 6.2.0 rejects any other major version (see
+    # REQUIRED_NODE_VERSION in mcphub/utils/version.lua), so `@latest` would
+    # break the plugin as soon as mcp-hub ships 5.x.
+    (mkMcpWrapper "mcp-hub" "mcp-hub@4.2.1")
   ];
 }
