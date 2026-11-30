@@ -26,6 +26,8 @@ in
     # Pin versions here if you want reproducibility (e.g. pkg@1.2.3).
     (mkMcpWrapper "mcp-next" "next-devtools-mcp@latest")
     (mkMcpWrapper "mcp-shadcn" "@jpisnice/shadcn-ui-mcp-server")
-    (mkMcpWrapper "mcp-mongo" "mongodb-mcp-server@latest --readOnly")
+    # No `--readOnly`: the dev database must accept writes (creates, updates,
+    # deletes). `MDB_MCP_READ_ONLY` is left unset, which defaults to false.
+    (mkMcpWrapper "mcp-mongo" "mongodb-mcp-server@latest")
   ];
 }
