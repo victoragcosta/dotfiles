@@ -499,6 +499,14 @@ vim.keymap.set('n', '<leader>cf', fork_chat_and_change_adapter, {
 	desc = 'Fork CodeCompanion chat and change adapter',
 })
 
+-- The history extension binds `gh` inside chat buffers, which is of no use
+-- before a chat is open.
+vim.keymap.set('n', '<leader>ch', '<cmd>CodeCompanionHistory<cr>', {
+	noremap = true,
+	silent = true,
+	desc = 'Open CodeCompanion chat [h]istory',
+})
+
 vim.keymap.set(
 	{ 'n', 'v' },
 	'<C-a>',
