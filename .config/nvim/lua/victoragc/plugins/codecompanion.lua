@@ -276,6 +276,119 @@ require('codecompanion').setup {
 	},
 }
 
+-- CodeCompanion refuses to swap adapters once the conversation contains tool
+-- calls or reasoning payloads, because that state is vendor-specific. Detect
+-- it up front so we can fall back to a text handoff instead of failing.
+local function chat_has_vendor_state(chat)
+	for _, message in ipairs(chat.messages or {}) do
+		if
+			message.reasoning ~= nil
+			or (message.tools and message.tools.calls ~= nil)
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- How much of the target adapter's context window the handoff transcript may
+-- use. CodeCompanion compacts at 85% of the window, so leave some headroom for
+-- the reply and for the following turns. Set to 0.85 for the absolute maximum.
+local TRANSCRIPT_CONTEXT_FRACTION = 0.7
+local TRANSCRIPT_MIN_TOKENS = 16000
+local TRANSCRIPT_FALLBACK_WINDOW = 128000
+
+---Tokens available for the transcript on `adapter`.
+---@param adapter table
+---@return number
+local function transcript_budget(adapter)
+	local ok, context_window = pcall(function()
+		return require('codecompanion.adapters.shared').context_window(adapter)
+	end)
+
+	if not ok or not context_window then
+		context_window = TRANSCRIPT_FALLBACK_WINDOW
+	end
+
+	return math.max(
+		math.floor(context_window * TRANSCRIPT_CONTEXT_FRACTION),
+		TRANSCRIPT_MIN_TOKENS
+	)
+end
+
+---Flatten the conversation into plain text any adapter can accept, keeping as
+---much as fits in the target's context window.
+---@param chat table
+---@param adapter table
+---@return string transcript
+---@return number estimated_tokens
+local function chat_transcript(chat, adapter)
+	local tokens = require 'codecompanion.utils.tokens'
+	local budget = transcript_budget(adapter)
+
+	local entries = {}
+	local used = 0
+
+	-- Walk backwards so the most recent turns are always kept.
+	for i = #(chat.messages or {}), 1, -1 do
+		local message = chat.messages[i]
+		local visible = message.opts == nil or message.opts.visible ~= false
+		local content = type(message.content) == 'string' and message.content or ''
+		content = vim.trim(content)
+
+		local calls = {}
+		for _, call in ipairs((message.tools or {}).calls or {}) do
+			local fn = call['function']
+			if fn and fn.name then
+				local args = fn.arguments or '{}'
+				if #args > 200 then
+					args = args:sub(1, 200) .. '...'
+				end
+				table.insert(calls, ('[tool] %s(%s)'):format(fn.name, args))
+			end
+		end
+
+		if visible and message.role ~= 'system' then
+			local parts = {}
+			if #calls > 0 then
+				table.insert(parts, table.concat(calls, '\n'))
+			end
+			if content ~= '' then
+				table.insert(parts, content)
+			end
+
+			if #parts > 0 then
+				local entry = ('### %s\n\n%s'):format(
+					message.role,
+					table.concat(parts, '\n\n')
+				)
+				local cost = tokens.calculate(entry)
+
+				if used + cost > budget then
+					local room = budget - used
+					if room > 0 then
+						local keep = math.floor(#entry * (room / cost))
+						if keep > 0 then
+							table.insert(
+								entries,
+								1,
+								'[Earlier part omitted]\n\n' .. entry:sub(-keep)
+							)
+						end
+					end
+					used = budget
+					break
+				end
+
+				table.insert(entries, 1, entry)
+				used = used + cost
+			end
+		end
+	end
+
+	return table.concat(entries, '\n\n'), used
+end
+
 ---Open the same adapter picker used by the in-chat `ga` keymap.
 local function select_adapter(chat, on_select)
 	require('codecompanion.adapters.ui').select_adapter {
@@ -286,6 +399,45 @@ local function select_adapter(chat, on_select)
 			end
 		end,
 	}
+end
+
+---Start a new chat on `adapter`, seeded with a text-only transcript.
+---@param chat table
+---@param adapter string
+---@return table|nil new_chat
+---@return number used_tokens
+local function start_handoff_chat(chat, adapter)
+	local target = require('codecompanion.adapters').resolve(adapter)
+	local transcript, used = chat_transcript(chat, target)
+
+	local notice = ('Previous conversation (%s, ~%d tokens) is attached as context. Continue from where you left off.'):format(
+		chat.adapter.name,
+		used
+	)
+
+	local new_chat = require('codecompanion.interactions.chat').new {
+		adapter = target,
+		title = 'Handoff: ' .. (chat.title or ('Chat ' .. chat.id)),
+		messages = {
+			{
+				-- Hidden from the buffer but still sent to the LLM on every
+				-- turn, so multi-megabyte transcripts do not slow rendering.
+				role = 'user',
+				content = ('<previous_conversation adapter="%s">\n%s\n</previous_conversation>'):format(
+					chat.adapter.name,
+					transcript
+				),
+				opts = { visible = false },
+			},
+			{ role = 'user', content = notice },
+		},
+	}
+	if not new_chat then
+		return nil, 0
+	end
+
+	new_chat:set_title(new_chat.title)
+	return new_chat, used
 end
 
 -- Fork the current chat into a new buffer and immediately open the adapter
@@ -307,6 +459,20 @@ local function fork_chat_and_change_adapter()
 		if adapter == chat.adapter.name then
 			vim.notify(
 				('Already using the %s adapter'):format(adapter),
+				vim.log.levels.INFO,
+				{ title = 'CodeCompanion' }
+			)
+			return
+		end
+
+		-- The swap would be rejected, so carry the conversation over as text.
+		if chat_has_vendor_state(chat) then
+			local _, used = start_handoff_chat(chat, adapter)
+			vim.notify(
+				('Started a new chat on %s with a ~%d token transcript (adapter swaps are blocked after tool calls)'):format(
+					adapter,
+					used or 0
+				),
 				vim.log.levels.INFO,
 				{ title = 'CodeCompanion' }
 			)
