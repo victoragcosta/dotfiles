@@ -488,17 +488,12 @@ local function fork_chat_and_change_adapter()
 	end
 
 	select_adapter(chat, function(adapter)
-		if adapter == chat.adapter.name then
-			vim.notify(
-				('Already using the %s adapter'):format(adapter),
-				vim.log.levels.INFO,
-				{ title = 'CodeCompanion' }
-			)
-			return
-		end
+		-- Forking onto the current adapter needs no swap, so it keeps the real
+		-- message history (tool calls included) instead of a text transcript.
+		local same_adapter = adapter == chat.adapter.name
 
 		-- The swap would be rejected, so carry the conversation over as text.
-		if chat_has_vendor_state(chat) then
+		if not same_adapter and chat_has_vendor_state(chat) then
 			local _, used = start_handoff_chat(chat, adapter)
 			vim.notify(
 				('Started a new chat on %s with a ~%d token transcript (adapter swaps are blocked after tool calls)'):format(
@@ -521,7 +516,7 @@ local function fork_chat_and_change_adapter()
 			:output('Fork of: ' .. (chat.title or ('Chat ' .. chat.id)))
 
 		local forked = cc.last_chat()
-		if forked and forked ~= chat then
+		if forked and forked ~= chat and not same_adapter then
 			forked:change_adapter { adapter = adapter }
 		end
 	end)
