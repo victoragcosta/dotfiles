@@ -29,6 +29,9 @@
       tree-sitter
       lua-language-server
 
+      # Used by CodeCompanion's fetch_webpage tool (markitdown adapter)
+      python3Packages.markitdown
+
       # Useful tools
       pastel # converts colors in terminal
 
