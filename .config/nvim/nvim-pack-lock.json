@@ -31,7 +31,7 @@
       "src": "https://github.com/ravitemer/codecompanion-history.nvim"
     },
     "codecompanion.nvim": {
-      "rev": "6794c8bcbe9e8614588749cafb5de29d7fa57c3b",
+      "rev": "999e4edfd1bd0ffa997c1975e28685d44ac15704",
       "src": "https://github.com/olimorris/codecompanion.nvim",
       "version": "19.0.0 - 20.0.0"
     },

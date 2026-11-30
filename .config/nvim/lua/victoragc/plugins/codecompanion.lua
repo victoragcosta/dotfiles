@@ -6,7 +6,7 @@ vim.pack.add { github 'nvim-lua/plenary.nvim' }
 vim.pack.add {
 	{
 		src = github 'olimorris/codecompanion.nvim',
-		version = vim.version.range '^19.0.0',
+		version = vim.version.range '^20.0.0',
 	},
 	{
 		src = github 'ravitemer/codecompanion-history.nvim',
@@ -44,7 +44,7 @@ require('codecompanion').setup {
 						require_approval_before = false,
 					},
 				},
-				['insert_edit_into_file'] = {
+				['edit_file'] = {
 					opts = {
 						-- Apply edits without asking before or confirming after
 						require_approval_before = false,
@@ -221,6 +221,18 @@ require('codecompanion').setup {
 	},
 }
 
+---Open the same adapter picker used by the in-chat `ga` keymap.
+local function select_adapter(chat, on_select)
+	require('codecompanion.adapters.ui').select_adapter {
+		current = chat.adapter.name,
+		on_choice = function(selected)
+			if selected then
+				on_select(selected)
+			end
+		end,
+	}
+end
+
 -- Fork the current chat into a new buffer and immediately open the adapter
 -- picker, so the same conversation can continue on another provider.
 local function fork_chat_and_change_adapter()
@@ -236,21 +248,30 @@ local function fork_chat_and_change_adapter()
 		return
 	end
 
-	local fork =
-		require 'codecompanion.interactions.chat.slash_commands.builtin.fork'
-	local fork_config =
-		require('codecompanion.config').interactions.chat.slash_commands.fork
+	select_adapter(chat, function(adapter)
+		if adapter == chat.adapter.name then
+			vim.notify(
+				('Already using the %s adapter'):format(adapter),
+				vim.log.levels.INFO,
+				{ title = 'CodeCompanion' }
+			)
+			return
+		end
 
-	fork
-		.new({ Chat = chat, config = fork_config })
-		:output('Fork of: ' .. (chat.title or ('Chat ' .. chat.id)))
+		local fork =
+			require 'codecompanion.interactions.chat.slash_commands.builtin.fork'
+		local fork_config =
+			require('codecompanion.config').interactions.chat.slash_commands.fork
 
-	local forked = cc.last_chat()
-	if forked and forked ~= chat then
-		require('codecompanion.interactions.chat.keymaps.change_adapter').callback(
-			forked
-		)
-	end
+		fork
+			.new({ Chat = chat, config = fork_config })
+			:output('Fork of: ' .. (chat.title or ('Chat ' .. chat.id)))
+
+		local forked = cc.last_chat()
+		if forked and forked ~= chat then
+			forked:change_adapter { adapter = adapter }
+		end
+	end)
 end
 
 vim.keymap.set('n', '<leader>cf', fork_chat_and_change_adapter, {
