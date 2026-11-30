@@ -11,6 +11,35 @@ vim.pack.add {
 	{
 		src = github 'ravitemer/codecompanion-history.nvim',
 	},
+	{
+		-- Fork carrying the CodeCompanion v19/v20 tool-handler fix (upstream
+		-- PR #279). Upstream declares `function(agent, args, _,
+		-- output_handler)` while CodeCompanion calls
+		-- `(tools, action, { input = ..., output_cb = ... })`, so the 4th
+		-- argument is always nil and every MCP tool call dies before it
+		-- reaches the hub. Drop this fork once #279 is merged.
+		src = github 'bahaaza/mcphub.nvim',
+	},
+}
+
+-- MCP servers: `~/.config/mcphub/servers.json` (stowed from
+-- `dotfiles/.config/mcphub`) is the machine-wide baseline. A project adds its
+-- own `.mcphub/servers.json`, merged over the global config by server name, so
+-- credentials and project-specific commands stay out of this file.
+--
+-- The native file is listed first: only the first match defines the workspace,
+-- and the remaining entries let repositories that already ship VS Code, Cursor
+-- or Claude configs work without changes.
+require('mcphub').setup {
+	workspace = {
+		enabled = true,
+		look_for = {
+			'.mcphub/servers.json',
+			'.vscode/mcp.json',
+			'.cursor/mcp.json',
+			'.mcp.json',
+		},
+	},
 }
 
 -- Somewhere in your config
@@ -171,21 +200,9 @@ require('codecompanion').setup {
 		},
 		inline = { adapter = 'deepseek_work' },
 	},
-	mcp = {
-		servers = {
-			-- These wrappers come from nix-config/home/programs/mcp-servers.nix
-			-- and inherit Neovim's cwd, so project-specific servers see the
-			-- right directory.
-			next = { cmd = { 'mcp-next' } },
-			shadcn = { cmd = { 'mcp-shadcn' } },
-			mongo = { cmd = { 'mcp-mongo' } },
-		},
-		opts = {
-			-- Auto-start these and add their tools to every chat.
-			-- Toggle servers at runtime with the /mcp slash command.
-			default_servers = { 'mongo', 'shadcn', 'next' },
-		},
-	},
+	-- Servers are managed by mcphub (see the `require('mcphub').setup` call
+	-- above and the extension below). Declaring `mcp.servers` here as well
+	-- would register every tool twice.
 	extensions = {
 		history = {
 			enabled = true,
@@ -207,6 +224,21 @@ require('codecompanion').setup {
 						model = 'deepseek-v4-flash',
 					},
 				},
+			},
+		},
+		mcphub = {
+			callback = 'mcphub.extensions.codecompanion',
+			opts = {
+				-- Expose `@mcp`, `@<server>` and `@<server>__<tool>` groups.
+				make_tools = true,
+				-- Must be explicit: mcphub defaults this to `true`, but 6.2.0
+				-- registers resources through
+				-- `config.interactions.chat.variables`, which CodeCompanion v20
+				-- removed, so `true` throws `pairs(nil)` on every
+				-- servers_updated/resource_list_changed.
+				make_vars = false,
+				-- MCP prompts become `/mcp:<prompt>` slash commands.
+				make_slash_commands = true,
 			},
 		},
 	},

@@ -87,6 +87,10 @@
       "rev": "16ba83bfc8a25f52bb545134f5bee082b195c460",
       "src": "https://github.com/mason-org/mason.nvim"
     },
+    "mcphub.nvim": {
+      "rev": "113b319aac9ca92e0104c313d0fe0fa350a65e11",
+      "src": "https://github.com/bahaaza/mcphub.nvim"
+    },
     "mini.nvim": {
       "rev": "8b63dc6caf94f6580e371f9b339548848f72e489",
       "src": "https://github.com/echasnovski/mini.nvim"

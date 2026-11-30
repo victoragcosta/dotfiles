@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "mongo": {
+      "command": "mcp-mongo"
+    },
+    "next": {
+      "command": "mcp-next"
+    },
+    "shadcn": {
+      "command": "mcp-shadcn"
+    }
+  }
+}
