@@ -33,7 +33,7 @@
     "codecompanion.nvim": {
       "rev": "999e4edfd1bd0ffa997c1975e28685d44ac15704",
       "src": "https://github.com/olimorris/codecompanion.nvim",
-      "version": "19.0.0 - 20.0.0"
+      "version": "20.0.0 - 21.0.0"
     },
     "conform.nvim": {
       "rev": "619363c30309d29ffa631e67c8183f2a72caa373",
