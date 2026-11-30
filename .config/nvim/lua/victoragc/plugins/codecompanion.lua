@@ -323,6 +323,38 @@ local function chat_has_vendor_state(chat)
 	return false
 end
 
+-- CodeCompanion appends a synthetic result for every tool call that never
+-- returned (`Chat:_complete_orphaned_tool_calls`). When the matching assistant
+-- message is gone from the history, OpenAI-compatible APIs reject the whole
+-- request with "Messages with role 'tool' must be a response to a preceding
+-- message with 'tool_calls'", and every submit fails the same way. Forking
+-- copies the history verbatim, so drop the unpaired results first.
+---@param messages table[]
+---@return table[] kept
+---@return integer dropped
+local function prune_orphaned_tool_messages(messages)
+	local call_ids = {}
+	for _, message in ipairs(messages) do
+		for _, call in ipairs((message.tools or {}).calls or {}) do
+			if call.id then
+				call_ids[call.id] = true
+			end
+		end
+	end
+
+	local kept, dropped = {}, 0
+	for _, message in ipairs(messages) do
+		local call_id = message.tools and message.tools.call_id
+		if message.role == 'tool' and call_id and not call_ids[call_id] then
+			dropped = dropped + 1
+		else
+			table.insert(kept, message)
+		end
+	end
+
+	return kept, dropped
+end
+
 -- How much of the target adapter's context window the handoff transcript may
 -- use. CodeCompanion compacts at 85% of the window, so leave some headroom for
 -- the reply and for the following turns. Set to 0.85 for the absolute maximum.
@@ -511,9 +543,33 @@ local function fork_chat_and_change_adapter()
 		local fork_config =
 			require('codecompanion.config').interactions.chat.slash_commands.fork
 
-		fork
-			.new({ Chat = chat, config = fork_config })
-			:output('Fork of: ' .. (chat.title or ('Chat ' .. chat.id)))
+		-- The fork deep-copies `chat.messages`, so prune unpaired tool results
+		-- in place for the duration of the fork and always restore them.
+		local original_messages = chat.messages
+		local pruned_messages, dropped = prune_orphaned_tool_messages(original_messages)
+		if dropped > 0 then
+			chat.messages = pruned_messages
+		end
+
+		local ok, err = pcall(function()
+			fork
+				.new({ Chat = chat, config = fork_config })
+				:output('Fork of: ' .. (chat.title or ('Chat ' .. chat.id)))
+		end)
+
+		chat.messages = original_messages
+
+		if not ok then
+			error(err)
+		end
+
+		if dropped > 0 then
+			vim.notify(
+				('Forked without %d unpaired tool result(s)'):format(dropped),
+				vim.log.levels.WARN,
+				{ title = 'CodeCompanion' }
+			)
+		end
 
 		local forked = cc.last_chat()
 		if forked and forked ~= chat and not same_adapter then
