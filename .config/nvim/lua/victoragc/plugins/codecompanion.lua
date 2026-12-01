@@ -254,17 +254,17 @@ require('codecompanion').setup {
 					-- translate the request instead of sending a schema.
 					opts = { can_form_structured_outputs = true },
 					handlers = {
-						-- codecompanion-history still reads the legacy flat
-						-- `chat_output` handler for titles and summaries. v20
-						-- renamed it to `response.parse_chat` and passes args as a
-						-- table, so bridge the two.
+						-- codecompanion-history reads the legacy flat
+						-- `chat_output` handler directly (title_generator and
+						-- summary_generator), while v20 deepseek only exposes
+						-- `handlers.response.parse_chat`. Bridge the two, but pass
+						-- `data` positionally: v20 calls handlers as
+						-- `handler(adapter, data, tools)`, not with a table.
 						chat_output = function(self, data)
 							return require('codecompanion.adapters').call_handler(
 								self,
 								'parse_chat',
-								{
-									data = data,
-								}
+								data
 							)
 						end,
 						request = {
