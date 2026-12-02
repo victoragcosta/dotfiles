@@ -31,6 +31,9 @@ vim.pack.add {
 -- and the remaining entries let repositories that already ship VS Code, Cursor
 -- or Claude configs work without changes.
 require('mcphub').setup {
+	-- Auto-approve MCP tool calls on every server. Without this, mcphub asks
+	-- before each call even though the CodeCompanion chat runs in auto mode.
+	auto_approve = true,
 	workspace = {
 		enabled = true,
 		look_for = {
@@ -83,6 +86,17 @@ require('codecompanion').setup {
 					enabled = true,
 					opts = {
 						require_approval_before = false,
+					},
+				},
+				-- `protect` (the default) forces an approval prompt in auto mode
+				-- before the judge can run, so clear it and let the judge vet
+				-- deletions. The approval gate must stay on for the judge to
+				-- run; unsafe deletions still fall back to a prompt.
+				['delete_file'] = {
+					opts = {
+						protect = false,
+						require_approval_before = true,
+						judge = true,
 					},
 				},
 				['edit_file'] = {
@@ -183,8 +197,9 @@ require('codecompanion').setup {
 					},
 				},
 				opts = {
-					-- safe_commands is only honoured in auto mode. Unsafe commands
-					-- still prompt because run_command has `judge = false`.
+					-- safe_commands is only honoured in auto mode. Anything not
+					-- on the list is vetted by the judge and only prompts if
+					-- the judge rejects it or can't reach a verdict.
 					approval_mode = 'auto',
 				},
 			},
@@ -546,7 +561,8 @@ local function fork_chat_and_change_adapter()
 		-- The fork deep-copies `chat.messages`, so prune unpaired tool results
 		-- in place for the duration of the fork and always restore them.
 		local original_messages = chat.messages
-		local pruned_messages, dropped = prune_orphaned_tool_messages(original_messages)
+		local pruned_messages, dropped =
+			prune_orphaned_tool_messages(original_messages)
 		if dropped > 0 then
 			chat.messages = pruned_messages
 		end
