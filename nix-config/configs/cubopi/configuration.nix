@@ -20,6 +20,10 @@
   # This host is intentionally headless.
   my.desktop.enable = lib.mkForce false;
 
+  # The Pi does not need VPN clients, and cloudflare-warp's arm64 package is
+  # fetched from an unreliable upstream URL that breaks image and system builds.
+  my.vpn.enable = false;
+
   # Keep Home Manager's Plasma module loaded so the option exists, but make
   # sure the headless host never enables it.
   home-manager.users.cubo.programs.plasma.enable = lib.mkForce false;

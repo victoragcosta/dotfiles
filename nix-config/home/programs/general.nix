@@ -13,8 +13,8 @@
 
       users.users.cubo.packages =
         with pkgs;
-        [
-          android-tools
+        [ android-tools ]
+        ++ lib.optionals config.my.vpn.enable [
           proton-vpn-cli
         ]
         ++ lib.optionals config.my.desktop.enable [
@@ -34,7 +34,7 @@
 
       environment.systemPackages = [ pkgs.rclone ];
 
-      services.cloudflare-warp.enable = true;
+      services.cloudflare-warp.enable = config.my.vpn.enable;
     }
     (lib.mkIf config.my.desktop.enable {
       # Add flatpak
