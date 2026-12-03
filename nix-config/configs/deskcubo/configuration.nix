@@ -35,6 +35,34 @@
     enable = lib.mkForce true;
     switch-screen = lib.mkForce true;
   };
+
+  # Log in automatically at boot so a graphical session (and therefore
+  # sunshine.service) exists without touching the machine, but immediately lock
+  # it so the desktop is never left exposed. The lock screen can be unlocked
+  # remotely through Sunshine, since input injection happens below the
+  # compositor.
+  services.displayManager.autoLogin = {
+    enable = true;
+    user = "cubo";
+  };
+
+  # Keep the user systemd manager (and its services, e.g. steam-run-url) alive
+  # even when no session is active.
+  users.users.cubo.linger = true;
+
+  systemd.user.services.lock-on-graphical-session = {
+    description = "Lock the session as soon as Plasma starts";
+    wantedBy = [ "graphical-session.target" ];
+    partOf = [ "graphical-session.target" ];
+    after = [ "graphical-session.target" ];
+    # Units declared here are instantiated for every user, including sddm.
+    unitConfig.ConditionUser = "cubo";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.systemd}/bin/loginctl lock-session";
+    };
+  };
+
   # Enables VR on my desktop
   my.vr = {
     enable = lib.mkForce true;
