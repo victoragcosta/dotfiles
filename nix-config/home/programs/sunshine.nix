@@ -32,6 +32,10 @@ in
         openFirewall = true;
         settings = {
           back_button_timeout = 2000;
+          # The admin UI is reached through the host's Tailscale name, so that
+          # origin must be allowed for state-changing POSTs (e.g. sending a PIN).
+          # Comma-separated list; rendered as a plain key=value line.
+          csrf_allowed_origins = "https://${config.networking.hostName}.tailae4b0c.ts.net:47990";
           global_prep_cmd = lib.mkIf cfg.switch-screen (
             builtins.toJSON [
               {
