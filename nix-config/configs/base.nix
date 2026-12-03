@@ -17,6 +17,8 @@
   boot.loader.systemd-boot.enable = true;
   boot.loader.efi.canTouchEfiVariables = true;
   boot.loader.systemd-boot.memtest86.enable = true;
+  # Keep the 196 MiB ESP from filling up with kernels/initrds.
+  boot.loader.systemd-boot.configurationLimit = 3;
 
   # Select internationalisation properties.
   i18n.inputMethod = {
