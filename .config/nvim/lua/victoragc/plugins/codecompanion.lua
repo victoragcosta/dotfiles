@@ -272,14 +272,15 @@ require('codecompanion').setup {
 						-- codecompanion-history reads the legacy flat
 						-- `chat_output` handler directly (title_generator and
 						-- summary_generator), while v20 deepseek only exposes
-						-- `handlers.response.parse_chat`. Bridge the two, but pass
-						-- `data` positionally: v20 calls handlers as
-						-- `handler(adapter, data, tools)`, not with a table.
-						chat_output = function(self, data)
+						-- `handlers.response.parse_chat`. Bridge the two, wrapping
+						-- the response in an args table: v20's `call_handler`
+						-- invokes new-style handlers as `handler(adapter, args)`,
+						-- and deepseek's `parse_chat` reads `args.data`.
+						chat_output = function(self, data, tools)
 							return require('codecompanion.adapters').call_handler(
 								self,
 								'parse_chat',
-								data
+								{ data = data, tools = tools }
 							)
 						end,
 						request = {
