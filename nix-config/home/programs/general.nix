@@ -36,6 +36,15 @@
 
       services.cloudflare-warp.enable = config.my.vpn.enable;
     }
+    (lib.mkIf config.my.vpn.enable {
+      # Keep WARP installed, but only start it on demand with
+      # `sudo systemctl start cloudflare-warp`.
+      systemd.services.cloudflare-warp = {
+        wantedBy = lib.mkForce [ ];
+        restartIfChanged = lib.mkForce false;
+        serviceConfig.Restart = lib.mkForce "no";
+      };
+    })
     (lib.mkIf config.my.desktop.enable {
       # Add flatpak
       services.flatpak.enable = true;
