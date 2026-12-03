@@ -26,7 +26,7 @@
           discord
           stable-pkgs.freecad
           easyeffects
-          libreoffice-qt6-fresh
+          libreoffice-qt
           yt-dlp
           theclicker
           proton-vpn

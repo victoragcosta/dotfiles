@@ -2,9 +2,9 @@ os:
   editPreset: nvim
 git:
   autoForwardBranches: none
-  pagers:
+  diffRenderers:
     - colorArg: always
-      pager: delta --dark --paging=never
+      command: delta --dark --paging=never
 gui:
   nerdFontsVersion: "3"
   theme:
