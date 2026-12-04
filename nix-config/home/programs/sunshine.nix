@@ -173,6 +173,13 @@ in
           };
           apps = [
             {
+              # Skip the global monitor switch so this stays on the 1440p
+              # DP-3 display instead of switching to the 1080p TV.
+              name = "1440p Desktop";
+              exclude-global-prep-cmd = true;
+              image-path = "desktop.png";
+            }
+            {
               name = "Desktop";
               image-path = "desktop.png";
             }
