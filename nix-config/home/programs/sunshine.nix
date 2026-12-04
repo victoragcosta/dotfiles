@@ -149,10 +149,10 @@ in
         capSysAdmin = true;
         openFirewall = true;
         settings = {
-          # KMS capture of the TV output is black because KWin leaves the DRM
-          # plane without a framebuffer. KWin's direct screencast bypasses the
-          # broken KMS plane (and does not use xdg-desktop-portal).
-          capture = "kwin";
+          # KWin's screencast stops producing frames while the session is
+          # locked, so it cannot be used to unlock remotely. KMS captures the
+          # lock screen and works with KWin overlays disabled (see deskcubo).
+          capture = "kms";
           back_button_timeout = 2000;
           # The admin UI is reached through the host's Tailscale name, so that
           # origin must be allowed for state-changing POSTs (e.g. sending a PIN).
