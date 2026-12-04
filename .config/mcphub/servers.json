@@ -1,13 +1,169 @@
 {
   "mcpServers": {
-    "mongo": {
-      "command": "mcp-mongo"
-    },
     "next": {
-      "command": "mcp-next"
+      "command": "mcp-next",
+      "autoApprove": [
+        "browser_eval",
+        "nextjs_docs",
+        "nextjs_index",
+        "nextjs_call"
+      ]
+    },
+    "chrome-devtools": {
+      "command": "mcp-chrome-devtools",
+      "disabled": false,
+      "custom_instructions": {
+        "text": "Drives Brave with a persistent profile in ~/.cache/chrome-devtools-mcp/chrome-profile, so a manual login survives restarts. Every page-scoped tool requires a `pageId`: call list_pages first and pass its number. Prefer take_snapshot over take_screenshot to keep context small; use list_network_requests/get_network_request and performance_start_trace for debugging instead of guessing."
+      },
+      "autoApprove": [
+        "click",
+        "close_page",
+        "drag",
+        "emulate",
+        "evaluate_script",
+        "fill",
+        "fill_form",
+        "get_console_message",
+        "get_css_styles",
+        "get_network_request",
+        "handle_dialog",
+        "hover",
+        "lighthouse_audit",
+        "list_console_messages",
+        "list_network_requests",
+        "list_pages",
+        "navigate_page",
+        "new_page",
+        "performance_analyze_insight",
+        "performance_start_trace",
+        "performance_stop_trace",
+        "press_key",
+        "resize_page",
+        "screencast_start",
+        "screencast_stop",
+        "select_page",
+        "set_logpoints",
+        "take_heapsnapshot",
+        "take_screenshot",
+        "take_snapshot",
+        "type_text",
+        "upload_file",
+        "wait_for"
+      ]
+    },
+    "context7": {
+      "command": "mcp-context7",
+      "disabled": false,
+      "custom_instructions": {
+        "text": "Use resolve-library-id and then query-docs for version-accurate API details. Prefer it over memory for Next.js, React, Tailwind, Prisma, Pothos and Tiptap questions."
+      },
+      "autoApprove": [
+        "resolve-library-id",
+        "query-docs"
+      ]
     },
     "shadcn": {
-      "command": "mcp-shadcn"
+      "command": "mcp-shadcn",
+      "autoApprove": [
+        "get_component",
+        "get_component_demo",
+        "list_components",
+        "get_component_metadata",
+        "get_directory_structure",
+        "get_block",
+        "list_blocks",
+        "apply_theme",
+        "list_themes",
+        "get_theme"
+      ]
+    },
+    "mongo": {
+      "command": "mcp-mongo",
+      "autoApprove": [
+        "aggregate-db",
+        "aggregate",
+        "collection-indexes",
+        "collection-schema",
+        "collection-storage-size",
+        "connect",
+        "count",
+        "create-collection",
+        "create-index",
+        "db-stats",
+        "delete-many",
+        "disconnect",
+        "drop-collection",
+        "drop-database",
+        "drop-index",
+        "explain",
+        "export",
+        "find",
+        "insert-many",
+        "list-collections",
+        "list-connections",
+        "list-databases",
+        "mongodb-logs",
+        "rename-collection",
+        "update-many",
+        "search-knowledge",
+        "list-knowledge-sources"
+      ]
+    },
+    "playwright": {
+      "command": "mcp-playwright",
+      "disabled": false,
+      "custom_instructions": {
+        "text": "Drives Brave headful with a persistent profile in ~/.cache/playwright-mcp/chrome-profile, so a manual login survives restarts; output files go to ~/.cache/playwright-mcp/output. Call browser_snapshot before acting on a page. Use this for repeatable user flows and E2E authoring; use chrome-devtools for network, console and performance debugging instead of duplicating work."
+      },
+      "autoApprove": [
+        "browser_close",
+        "browser_resize",
+        "browser_console_messages",
+        "browser_handle_dialog",
+        "browser_emulate_media",
+        "browser_evaluate",
+        "browser_file_upload",
+        "browser_drop",
+        "browser_find",
+        "browser_fill_form",
+        "browser_press_key",
+        "browser_type",
+        "browser_navigate",
+        "browser_navigate_back",
+        "browser_network_requests",
+        "browser_network_request",
+        "browser_run_code_unsafe",
+        "browser_take_screenshot",
+        "browser_snapshot",
+        "browser_click",
+        "browser_drag",
+        "browser_hover",
+        "browser_select_option",
+        "browser_tabs",
+        "browser_wait_for"
+      ]
+    }
+  },
+  "nativeMCPServers": {
+    "mcphub": {
+      "autoApprove": [
+        "get_current_servers",
+        "toggle_mcp_server"
+      ]
+    },
+    "neovim": {
+      "autoApprove": [
+        "execute_lua",
+        "execute_command",
+        "read_file",
+        "move_item",
+        "read_multiple_files",
+        "delete_items",
+        "find_files",
+        "list_directory",
+        "write_file",
+        "edit_file"
+      ]
     }
   }
 }

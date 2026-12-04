@@ -47,6 +47,40 @@ require('mcphub').setup {
 
 -- Somewhere in your config
 require('codecompanion').setup {
+	rules = {
+		-- Machine facts (no python3, Node 22 available, Nix escape hatch, ...)
+		-- are sent as context in every new chat, including CodeCompanion
+		-- agents. The `default` group still picks up project files such as
+		-- AGENTS.md/CLAUDE.md.
+		personal = {
+			description = 'Facts about this machine for every chat',
+			files = {
+				{ path = '~/.config/nvim/rules', files = '*.md' },
+			},
+		},
+		opts = {
+			chat = {
+				autoload = { 'default', 'personal' },
+			},
+			-- Inline edits get the same machine facts. Rules sent this way
+			-- don't count towards the context limit.
+			inline = {
+				autoload = { 'default', 'personal' },
+			},
+		},
+	},
+	display = {
+		chat = {
+			-- Move the title into the winbar, which also right-aligns the
+			-- active adapter as `name · model`. The winbar stays put as the
+			-- conversation scrolls, so it's always clear which adapter a
+			-- chat (or a forked handoff) is on. Note this removes the H1
+			-- from the top of the chat buffer.
+			title = {
+				position = 'winbar',
+			},
+		},
+	},
 	interactions = {
 		background = {
 			-- Every background request (titles, the tool judge, ...) uses the
@@ -197,6 +231,10 @@ require('codecompanion').setup {
 					},
 				},
 				opts = {
+					-- mcphub registers one tool group per MCP server. Adding the
+					-- `context7` group here gives every new chat the docs tools
+					-- (`resolve_library_id`, `query_docs`) without `@context7`.
+					default_tools = { 'context7' },
 					-- safe_commands is only honoured in auto mode. Anything not
 					-- on the list is vetted by the judge and only prompts if
 					-- the judge rejects it or can't reach a verdict.
@@ -261,6 +299,11 @@ require('codecompanion').setup {
 		http = {
 			deepseek = function()
 				return require('codecompanion.adapters').extend('deepseek', {
+					-- The winbar (and other UI) shows `formatted_name`, and
+					-- `deepseek_work` extends this same base adapter, so
+					-- without distinct names both chats would read
+					-- "DeepSeek". `name` stays the registry key.
+					formatted_name = 'DeepSeek (personal)',
 					env = {
 						api_key = 'file:~/dotfiles/.deepseek_api_key.local',
 					},
@@ -299,6 +342,8 @@ require('codecompanion').setup {
 			end,
 			deepseek_work = function()
 				return require('codecompanion.adapters').extend('deepseek', {
+					-- See the note on `deepseek` above.
+					formatted_name = 'DeepSeek (work)',
 					env = {
 						api_key = 'file:~/dotfiles/.deepseek_api_key_work.local',
 					},
