@@ -6,6 +6,123 @@
 }:
 let
   cfg = config.services.sunshine;
+
+  # nixpkgs still ships Sunshine 2026.914, which lacks the abandoned
+  # pairing-session eviction (upstream PR #5915) and probes xdg-desktop-portal
+  # during startup even when KMS is available. Pin the December release and
+  # vendor the dependencies that its CMake would otherwise fetch from the
+  # network. The pins come from the release's package-lock.cmake.
+  sunshineVersion = "2026.1202.222431";
+  sunshineSrc = pkgs.fetchFromGitHub {
+    owner = "LizardByte";
+    repo = "Sunshine";
+    tag = "v${sunshineVersion}";
+    hash = "sha256-+gp99XpYXn+gjVWXx5/3Jhpe1miZmCoF8BIi5hhjULo=";
+    fetchSubmodules = true;
+  };
+
+  sunshineFfmpegArch =
+    {
+      x86_64-linux = {
+        name = "Linux-x86_64";
+        hash = "sha256-ZFtxcQvlC8k4Nv3HOV5CVhV1F8Yz0McJ98oQ6Gs2slU=";
+      };
+    }.${pkgs.stdenv.hostPlatform.system}
+      or (throw "sunshine override: no prebuilt FFmpeg hash for ${pkgs.stdenv.hostPlatform.system}");
+  sunshineFfmpeg = pkgs.fetchzip {
+    url = "https://github.com/LizardByte/build-deps/releases/download/v2026.1017.131201/${sunshineFfmpegArch.name}-ffmpeg.tar.gz";
+    inherit (sunshineFfmpegArch) hash;
+  };
+
+  sunshineUi = pkgs.buildNpmPackage {
+    pname = "sunshine-ui";
+    version = sunshineVersion;
+    src = sunshineSrc;
+    npmDepsHash = "sha256-TS2I50QUJRiU3NMvgj+PxLFbTz1sqSPrUeLNR81UjaU=";
+    installPhase = ''
+      runHook preInstall
+      mkdir -p "$out"
+      cp -a . "$out"/
+      runHook postInstall
+    '';
+  };
+
+  sunshineCpmPins = {
+    build_deps = {
+      repo = "LizardByte/build-deps";
+      rev = "d0ac5ef4b7673a8d8d2b03981ab5226cbf25810c";
+      hash = "sha256-9vrtJNw1rGItj3acc3N/r/NFTIqvEt5SShzhlVjgCqg=";
+    };
+    glad = {
+      repo = "Dav1dde/glad";
+      rev = "73db193f853e2ee079bf3ca8a64aa2eaf6459043";
+      hash = "sha256-aWqqOtNbaWMIKN1KAnXfTbDOgcZ87XaXwVGVgePzLDE=";
+    };
+    libdisplaydevice = {
+      repo = "LizardByte/libdisplaydevice";
+      rev = "a2afc0430d44223c25a2ebc598000f78b338aa52";
+      hash = "sha256-YBfNnHSkbI76A0t1XeL/4hOjXPtZhLgsjR4yc94JqAU=";
+      submodules = true;
+    };
+    libvirtualhid = {
+      repo = "LizardByte/libvirtualhid";
+      rev = "018be465914582decc68f089157a536f981473a9";
+      hash = "sha256-S9LgxRspLzX2q0SHuNQRrtw+3IKdJL4HCSMMeB5nXAQ=";
+      submodules = true;
+    };
+    "moonlight-common-c" = {
+      repo = "moonlight-stream/moonlight-common-c";
+      rev = "b4ee1cea3d19e13c0b37c26585e6b1ee174effcb";
+      hash = "sha256-l4UMlfY523DhcuMDOHnYVYLRs2PxPrj7J2fiMveGvXk=";
+      submodules = true;
+    };
+    plasma_wayland_protocols = {
+      repo = "KDE/plasma-wayland-protocols";
+      rev = "de088ef1c6115d9a4c8eab3dd00516959586721f";
+      hash = "sha256-2Eqt0+24NEZSk3lEtvpkN5RGZ86EKi7/o4qovXk1hTw=";
+    };
+    simple_web_server = {
+      repo = "LizardByte-infrastructure/Simple-Web-Server";
+      rev = "546895a93a29062bb178367b46c7afb72da9881e";
+      hash = "sha256-sIuZUqpK8eiPs1wIlE8hJgtynEoYpLxMaWxQGviifME=";
+    };
+    tray = {
+      repo = "LizardByte/tray";
+      rev = "c7b35bb6e3d32b5ce03ce9ef14c25cc178927b2e";
+      hash = "sha256-GSei9VakYWxkMXJJMd7qr2mk/9uVHR3ZqVxjuYHqnMs=";
+      submodules = true;
+    };
+    wayland_protocols = {
+      repo = "LizardByte-infrastructure/wayland-protocols";
+      rev = "cd14622888ca6f71f5162a1459681eb0bd58e6d0";
+      hash = "sha256-LukbpVpSbwLQ6L6thqSULBn/z4Z6wf8I45/y8/+LU9E=";
+    };
+    wlr_protocols = {
+      repo = "LizardByte-infrastructure/wlr-protocols";
+      rev = "1106a4a1c57562ddd438c547da4c0d6dc150d624";
+      hash = "sha256-xM+VjQ0ngYm3NLhAGKY6qrm2FFngUvpVe5Q0FudgD4g=";
+    };
+  };
+  sunshineCpmSources = lib.mapAttrs (
+    _: pin:
+    pkgs.fetchgit {
+      url = "https://github.com/${pin.repo}.git";
+      inherit (pin) rev hash;
+      fetchSubmodules = pin.submodules or false;
+    }
+  ) sunshineCpmPins;
+
+  sunshine = pkgs.sunshine.overrideAttrs (old: {
+    version = sunshineVersion;
+    src = sunshineSrc;
+    ui = sunshineUi;
+    cmakeFlags =
+      builtins.filter
+        (flag: !(lib.hasPrefix "-DFFMPEG_PREPARED_BINARIES" flag))
+        old.cmakeFlags
+      ++ [ (lib.cmakeFeature "FFMPEG_PREPARED_BINARIES" "${sunshineFfmpeg}") ]
+      ++ lib.mapAttrsToList (name: path: "-DCPM_${name}_SOURCE=${path}") sunshineCpmSources;
+  });
 in
 {
   options.services.sunshine.switch-screen = lib.mkEnableOption "Switch screen when running a sunshine app";
@@ -27,6 +144,7 @@ in
 
       # For game streaming to moolight
       services.sunshine = {
+        package = sunshine;
         autoStart = true;
         capSysAdmin = true;
         openFirewall = true;
