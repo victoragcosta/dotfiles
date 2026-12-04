@@ -23,7 +23,9 @@
           spotify
           orca-slicer
           zapzap
-          stable-pkgs.discord
+          (stable-pkgs.discord.override {
+            commandLineArgs = "--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --force-device-scale-factor=1";
+          })
           stable-pkgs.freecad
           easyeffects
           libreoffice-qt
@@ -56,9 +58,11 @@
         '';
       };
 
-      # Fix libreoffice using x11 instead of wayland
       environment.variables = {
+        # Fix libreoffice using x11 instead of wayland
         QT_QPA_PLATFORM = "wayland";
+        # Fix giant scale discord
+        ELECTRON_OZONE_PLATFORM_HINT = "auto";
       };
     })
   ];
