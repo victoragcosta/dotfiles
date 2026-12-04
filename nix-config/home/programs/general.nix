@@ -23,7 +23,7 @@
           spotify
           orca-slicer
           zapzap
-          discord
+          stable-pkgs.discord
           stable-pkgs.freecad
           easyeffects
           libreoffice-qt
