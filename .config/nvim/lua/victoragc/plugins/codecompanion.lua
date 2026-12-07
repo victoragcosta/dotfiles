@@ -49,8 +49,11 @@ require('mcphub').setup {
 --   setup.lua     the table passed to `codecompanion.setup`
 --   tools.lua     `interactions.chat.tools` (safe commands, approvals)
 --   adapters.lua  DeepSeek personal/work, ChatGPT and Gemini
+--   title-fix.lua workaround for codecompanion-history PR #79
 --   handoff.lua   transcript/fork logic behind <leader>cf
 --   keymaps.lua   CodeCompanion keymaps and the `cc` abbreviation
 require('codecompanion').setup(require 'victoragc.plugins.codecompanion.setup')
+
+require 'victoragc.plugins.codecompanion.title-fix'
 
 require 'victoragc.plugins.codecompanion.keymaps'
