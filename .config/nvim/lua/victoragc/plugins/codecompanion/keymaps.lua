@@ -1,7 +1,11 @@
 local handoff = require 'victoragc.plugins.codecompanion.handoff'
+local title = require 'victoragc.plugins.codecompanion.title'
 
 vim.keymap.set('n', '<leader>cf', handoff.fork_chat_and_change_adapter, {
 	desc = 'Fork CodeCompanion chat and change adapter',
+})
+vim.keymap.set('n', '<leader>ct', title.regenerate, {
+	desc = 'Regenerate CodeCompanion chat title',
 })
 
 -- The history extension binds `gh` inside chat buffers, which is of no use

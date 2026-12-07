@@ -50,6 +50,8 @@ require('mcphub').setup {
 --   tools.lua     `interactions.chat.tools` (safe commands, approvals)
 --   adapters.lua  DeepSeek personal/work, ChatGPT and Gemini
 --   title-fix.lua workaround for codecompanion-history PR #79
+--   title.lua     force a fresh title (<leader>ct,
+--                 :CodeCompanionRegenerateTitle)
 --   handoff.lua   transcript/fork logic behind <leader>cf
 --   keymaps.lua   CodeCompanion keymaps and the `cc` abbreviation
 require('codecompanion').setup(require 'victoragc.plugins.codecompanion.setup')
