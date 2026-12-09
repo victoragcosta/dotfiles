@@ -58,7 +58,9 @@ end
 
 -- Notification system
 local notify = require 'mini.notify'
-notify.setup()
+-- LSP progress is already shown by fidget.nvim; mini.notify would duplicate
+-- every progress report as a popup. Keep it for regular notifications only.
+notify.setup { lsp_progress = { enable = false } }
 vim.notify = notify.make_notify()
 
 -- Bottom statusline
