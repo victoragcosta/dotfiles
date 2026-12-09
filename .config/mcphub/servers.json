@@ -11,9 +11,13 @@
     },
     "chrome-devtools": {
       "command": "mcp-chrome-devtools",
+      "env": {
+        "DISPLAY": "${env:DISPLAY}",
+        "XAUTHORITY": "${env:XAUTHORITY}"
+      },
       "disabled": false,
       "custom_instructions": {
-        "text": "Drives Brave with a persistent profile in ~/.cache/chrome-devtools-mcp/chrome-profile, so a manual login survives restarts. Every page-scoped tool requires a `pageId`: call list_pages first and pass its number. Prefer take_snapshot over take_screenshot to keep context small; use list_network_requests/get_network_request and performance_start_trace for debugging instead of guessing."
+        "text": "Attaches to the shared brave-debug Brave window (profile ~/.cache/brave-debug), starting it on first use, so a manual login survives restarts; when no display is available it falls back to a private headless browser. This window is shared with the user. Every page-scoped tool requires a `pageId`: call list_pages first and pass its number. Prefer take_snapshot over take_screenshot to keep context small; use list_network_requests/get_network_request and performance_start_trace for debugging instead of guessing."
       },
       "autoApprove": [
         "click",

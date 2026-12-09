@@ -26,21 +26,87 @@ let
     };
 
   mkMcpWrapper = name: packageSpec: mkMcpWrapperWithArgs { inherit name packageSpec; };
+
+  # Brave is the only Chrome-family browser installed system-wide (see
+  # configs/base.nix). This launcher opens an ordinary visible window on a
+  # dedicated profile with the DevTools endpoint enabled, so the user and the
+  # agent drive the same browser and ~/.cache/brave-debug keeps logins across
+  # restarts. The everyday profile cannot be used for this: Chromium >= 136
+  # ignores --remote-debugging-port when the user-data-dir is the default one.
+  braveDebug = pkgs.writeShellApplication {
+    name = "brave-debug";
+    runtimeInputs = [ pkgs.brave ];
+    text = ''
+      exec brave \
+        --remote-debugging-port=9222 \
+        --user-data-dir="$HOME/.cache/brave-debug" \
+        --no-first-run \
+        --no-default-browser-check \
+        "$@"
+    '';
+  };
 in
 {
   users.users.cubo.packages = [
     pkgs.pnpm
+    braveDebug
 
     # Pin versions here if you want reproducibility (e.g. pkg@1.2.3).
-    # Brave is the only Chrome-family browser installed system-wide (see
-    # configs/base.nix), so point Puppeteer at it instead of a Chrome install
-    # NixOS does not have. The profile is persistent (logins survive restarts)
-    # and the browser shuts down after 30 idle minutes. `--no-usageStatistics`
-    # opts out of the usage data chrome-devtools-mcp sends to Google.
-    (mkMcpWrapperWithArgs {
+    #
+    # chrome-devtools-mcp attaches to the brave-debug window over CDP and
+    # starts it on first use. Attaching (--browserUrl) and launching
+    # (--executablePath) are mutually exclusive modes, hence the explicit
+    # branches. mcp-hub spawns servers with a scrubbed environment (only HOME
+    # survives), so DISPLAY/XAUTHORITY only reach this script because
+    # ~/.config/mcphub/servers.json forwards them; without a display (a hub
+    # started over SSH, say) Chromium cannot open a window, so fall back to a
+    # private headless browser. `--no-usageStatistics` opts out of the usage
+    # data chrome-devtools-mcp sends to Google.
+    (pkgs.writeShellApplication {
       name = "mcp-chrome-devtools";
-      packageSpec = "chrome-devtools-mcp@latest";
-      extraArgs = "--executablePath ${pkgs.brave}/bin/brave --idleTimeout 30m --no-usageStatistics";
+      runtimeInputs = [
+        pkgs.nodejs_22
+        pkgs.pnpm
+        pkgs.curl
+        pkgs.coreutils
+        pkgs.util-linux
+        braveDebug
+      ];
+      text = ''
+        cdpUrl="http://127.0.0.1:9222"
+
+        # Nothing listening yet: start the shared browser, detached, with its
+        # stdio redirected - this process's stdout carries the MCP JSON-RPC
+        # stream. Only worthwhile when there is a display to open on.
+        if [ -n "''${DISPLAY:-}" ] && ! curl -sf -m 1 "$cdpUrl/json/version" >/dev/null 2>&1; then
+          setsid brave-debug </dev/null >/dev/null 2>&1 &
+          for _ in $(seq 1 40); do
+            sleep 0.5
+            curl -sf -m 1 "$cdpUrl/json/version" >/dev/null 2>&1 && break
+          done
+        fi
+
+        # No --idleTimeout here: the attached browser belongs to the user, so
+        # the server must not close it when the agent goes quiet.
+        if curl -sf -m 1 "$cdpUrl/json/version" >/dev/null 2>&1; then
+          exec pnpm dlx chrome-devtools-mcp@latest \
+            --no-usageStatistics \
+            --browserUrl="$cdpUrl" \
+            "$@"
+        fi
+
+        # Fallback: launch a private browser, headless when no display exists.
+        # It exits after 30 idle minutes, unlike brave-debug.
+        launchArgs=(
+          --executablePath ${pkgs.brave}/bin/brave
+          --idleTimeout 30m
+          --no-usageStatistics
+        )
+        if [ -z "''${DISPLAY:-}" ]; then
+          launchArgs+=(--headless)
+        fi
+        exec pnpm dlx chrome-devtools-mcp@latest "''${launchArgs[@]}" "$@"
+      '';
     })
 
     # Playwright is the deterministic driver for repeatable user flows and E2E
