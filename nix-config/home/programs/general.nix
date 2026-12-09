@@ -24,7 +24,16 @@
           orca-slicer
           zapzap
           (stable-pkgs.discord.override {
-            commandLineArgs = "--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --force-device-scale-factor=1";
+            # On cubobook, Discord's bundled Electron defaults to the first DRM
+            # render node, which is the NVIDIA dGPU (renderD128). KWin composites
+            # on the AMD iGPU, so screen-share dma-bufs allocated on the dGPU
+            # can't be imported by the compositor (ghost frames / flicker). Pin
+            # Discord to the iGPU's render node so its buffers stay on the
+            # compositor's GPU.
+            commandLineArgs =
+              "--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --force-device-scale-factor=1"
+              + lib.optionalString (config.networking.hostName == "cubobook")
+                " --render-node-override=/dev/dri/by-path/pci-0000:05:00.0-render";
           })
           stable-pkgs.freecad
           easyeffects
