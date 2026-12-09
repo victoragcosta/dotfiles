@@ -5,6 +5,99 @@
 -- transcript.
 local M = {}
 
+local REPLACEMENT_CHARACTER = '\xEF\xBF\xBD'
+
+---Replace invalid UTF-8 sequences with U+FFFD.
+---
+---Tool output (journalctl, binary files) can contain arbitrary bytes, and a
+---single bad sequence makes the provider reject the whole request as invalid
+---JSON. That matters even more when a transcript copies those bytes into a
+---new chat.
+---@param text string
+---@return string
+local function sanitize_utf8(text)
+	local out = {}
+	local index, length = 1, #text
+
+	while index <= length do
+		local byte = text:byte(index)
+		local char_length, valid = 0, false
+
+		if byte < 0x80 then
+			char_length, valid = 1, true
+		elseif byte >= 0xC2 and byte <= 0xDF then
+			char_length, valid = 2, true
+		elseif byte >= 0xE0 and byte <= 0xEF then
+			char_length, valid = 3, true
+		elseif byte >= 0xF0 and byte <= 0xF4 then
+			char_length, valid = 4, true
+		end
+
+		if valid and index + char_length - 1 <= length then
+			local second = text:byte(index + 1)
+
+			-- Reject overlong encodings and UTF-16 surrogate code points.
+			if char_length == 3 then
+				if byte == 0xE0 and second < 0xA0 then
+					valid = false
+				elseif byte == 0xED and second > 0x9F then
+					valid = false
+				end
+			elseif char_length == 4 then
+				if byte == 0xF0 and second < 0x90 then
+					valid = false
+				elseif byte == 0xF4 and second > 0x8F then
+					valid = false
+				end
+			end
+
+			if valid then
+				for continuation = index + 1, index + char_length - 1 do
+					local next_byte = text:byte(continuation)
+					if next_byte < 0x80 or next_byte > 0xBF then
+						valid = false
+						break
+					end
+				end
+			end
+		else
+			valid = false
+		end
+
+		if valid then
+			table.insert(out, text:sub(index, index + char_length - 1))
+			index = index + char_length
+		else
+			table.insert(out, REPLACEMENT_CHARACTER)
+			index = index + 1
+		end
+	end
+
+	return table.concat(out)
+end
+
+---Take at most `max_bytes` from the end of `text` without splitting a UTF-8
+---character in half.
+---@param text string
+---@param max_bytes integer
+---@return string
+local function utf8_suffix(text, max_bytes)
+	if max_bytes >= #text then
+		return text
+	end
+
+	local start = #text - max_bytes + 1
+	while start <= #text do
+		local byte = text:byte(start)
+		if byte < 0x80 or byte >= 0xC2 then
+			break
+		end
+		start = start + 1
+	end
+
+	return text:sub(start)
+end
+
 -- Detect vendor-specific state up front so we can fall back to a text handoff
 -- instead of failing.
 ---@param chat table
@@ -31,11 +124,13 @@ end
 ---@return table[] kept
 ---@return integer dropped
 local function prune_orphaned_tool_messages(messages)
+	local pairing_id = require('codecompanion.adapters.utils').pairing_id
 	local call_ids = {}
 	for _, message in ipairs(messages) do
 		for _, call in ipairs((message.tools or {}).calls or {}) do
-			if call.id then
-				call_ids[call.id] = true
+			local id = pairing_id(call)
+			if id then
+				call_ids[id] = true
 			end
 		end
 	end
@@ -51,6 +146,32 @@ local function prune_orphaned_tool_messages(messages)
 	end
 
 	return kept, dropped
+end
+
+---Deep-copy `messages` for a fork, dropping unpaired tool results and
+---scrubbing invalid UTF-8. The fork command deep-copies the chat's messages,
+---so anything left here is sent to the provider verbatim.
+---@param messages table[]
+---@return table[] sanitized
+---@return integer dropped
+local function sanitized_messages_for_fork(messages)
+	local kept, dropped = prune_orphaned_tool_messages(messages)
+	local sanitized = vim.deepcopy(kept)
+
+	for _, message in ipairs(sanitized) do
+		if type(message.content) == 'string' then
+			message.content = sanitize_utf8(message.content)
+		end
+
+		for _, call in ipairs((message.tools or {}).calls or {}) do
+			local fn = call['function']
+			if fn and type(fn.arguments) == 'string' then
+				fn.arguments = sanitize_utf8(fn.arguments)
+			end
+		end
+	end
+
+	return sanitized, dropped
 end
 
 -- How much of the target adapter's context window the handoff transcript may
@@ -120,9 +241,8 @@ local function chat_transcript(chat, adapter)
 			end
 
 			if #parts > 0 then
-				local entry = ('### %s\n\n%s'):format(
-					message.role,
-					table.concat(parts, '\n\n')
+				local entry = sanitize_utf8(
+					('### %s\n\n%s'):format(message.role, table.concat(parts, '\n\n'))
 				)
 				local cost = tokens.calculate(entry)
 
@@ -134,7 +254,7 @@ local function chat_transcript(chat, adapter)
 							table.insert(
 								entries,
 								1,
-								'[Earlier part omitted]\n\n' .. entry:sub(-keep)
+								'[Earlier part omitted]\n\n' .. utf8_suffix(entry, keep)
 							)
 						end
 					end
@@ -243,14 +363,12 @@ function M.fork_chat_and_change_adapter()
 		local fork_config =
 			require('codecompanion.config').interactions.chat.slash_commands.fork
 
-		-- The fork deep-copies `chat.messages`, so prune unpaired tool results
-		-- in place for the duration of the fork and always restore them.
+		-- The fork deep-copies `chat.messages`, so swap in a sanitized copy for
+		-- the duration of the fork and always restore the original.
 		local original_messages = chat.messages
-		local pruned_messages, dropped =
-			prune_orphaned_tool_messages(original_messages)
-		if dropped > 0 then
-			chat.messages = pruned_messages
-		end
+		local forked_messages, dropped =
+			sanitized_messages_for_fork(original_messages)
+		chat.messages = forked_messages
 
 		local ok, err = pcall(function()
 			fork

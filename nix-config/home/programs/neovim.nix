@@ -26,6 +26,7 @@
       fzf
       fd
       gcc
+      gnumake
       tree-sitter
       lua-language-server
 

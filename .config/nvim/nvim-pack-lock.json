@@ -31,7 +31,7 @@
       "src": "https://github.com/ravitemer/codecompanion-history.nvim"
     },
     "codecompanion.nvim": {
-      "rev": "999e4edfd1bd0ffa997c1975e28685d44ac15704",
+      "rev": "73404a126d54ed337b2f78d4309a2103f9329d9c",
       "src": "https://github.com/olimorris/codecompanion.nvim",
       "version": "20.0.0 - 21.0.0"
     },
@@ -70,10 +70,6 @@
     "in-and-out.nvim": {
       "rev": "03456b9c49365a28732378a7f2a72a613154e042",
       "src": "https://github.com/ysmb-wtsg/in-and-out.nvim"
-    },
-    "lsp-overloads.nvim": {
-      "rev": "1c3c4140437e0317447a9b5cd2285b9488e8c82b",
-      "src": "https://github.com/Issafalcon/lsp-overloads.nvim"
     },
     "mason-lspconfig.nvim": {
       "rev": "0a695750d747db1e7e70bcf0267ef8951c95fc83",
@@ -131,10 +127,6 @@
     "nvim-treesitter-context": {
       "rev": "b311b30818951d01f7b4bf650521b868b3fece16",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter-context"
-    },
-    "nvim-ts-autotag": {
-      "rev": "88c1453db4ba7dd24131086fe51fdf74e587d275",
-      "src": "https://github.com/windwp/nvim-ts-autotag"
     },
     "nvim-ts-context-commentstring": {
       "rev": "6141a40173c6efa98242dc951ed4b6f892c97027",
