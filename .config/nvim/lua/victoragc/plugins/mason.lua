@@ -38,12 +38,8 @@ local lsp_configs = {
 	-- 	---@type lspconfig.settings.ts_ls
 	-- 	settings = {},
 	-- },
-	tsgo = {
-		-- TODO: eventually fix this type
-
-		---@type lspconfig.settings.tsgo
-		settings = {},
-	},
+	-- TypeScript 7 native compiler/language server (replaces the deprecated `tsgo`)
+	tsc = {},
 	svelte = {
 		---@type lspconfig.settings.svelte
 		settings = {
