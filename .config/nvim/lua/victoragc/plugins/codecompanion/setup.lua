@@ -60,7 +60,12 @@ return {
 		},
 		chat = {
 			tools = tools,
-			adapter = 'deepseek_work',
+			-- Fallback only: `cwd-adapter.lua` replaces this with the adapter
+			-- for the folder (`deepseek_work` under `~/taike`, `deepseek`
+			-- everywhere else) once setup has run. Keeping the fallback on the
+			-- personal key means a chat opened before that point still has
+			-- credit.
+			adapter = 'deepseek',
 			opts = {
 				context_management = {
 					compaction = {
@@ -70,7 +75,9 @@ return {
 				},
 			},
 		},
-		inline = { adapter = 'deepseek_work' },
+		-- Matches the chat default; `cwd-adapter.lua` keeps both in sync with
+		-- the current folder.
+		inline = { adapter = 'deepseek' },
 	},
 	-- Servers are managed by mcphub (see `codecompanion.lua` for the setup call
 	-- and the extension below). Declaring `mcp.servers` here as well would

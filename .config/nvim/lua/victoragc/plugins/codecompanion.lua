@@ -49,12 +49,16 @@ require('mcphub').setup {
 --   setup.lua     the table passed to `codecompanion.setup`
 --   tools.lua     `interactions.chat.tools` (safe commands, approvals)
 --   adapters.lua  DeepSeek personal/work, ChatGPT and Gemini
+--   cwd-adapter.lua  default chat/inline adapter per folder
 --   title-fix.lua workaround for codecompanion-history PR #79
 --   title.lua     force a fresh title (<leader>ct,
 --                 :CodeCompanionRegenerateTitle)
 --   handoff.lua   transcript/fork logic behind <leader>cf
 --   keymaps.lua   CodeCompanion keymaps and the `cc` abbreviation
 require('codecompanion').setup(require 'victoragc.plugins.codecompanion.setup')
+
+-- After `setup`, so it can replace the fallback adapter in `setup.lua`.
+require('victoragc.plugins.codecompanion.cwd-adapter').setup()
 
 require 'victoragc.plugins.codecompanion.title-fix'
 
