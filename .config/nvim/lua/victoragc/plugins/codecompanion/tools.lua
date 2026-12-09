@@ -18,15 +18,57 @@ return {
 			require_approval_before = false,
 		},
 	},
-	-- `protect` (the default) forces an approval prompt in auto mode
-	-- before the judge can run, so clear it and let the judge vet
-	-- deletions. The approval gate must stay on for the judge to
-	-- run; unsafe deletions still fall back to a prompt.
+	-- In auto mode permission rules run before `protect` and the judge:
+	-- `always_allow` executes without asking, while `always_deny` and
+	-- `always_confirm` are matched first. That is how the rules below
+	-- allow the whole project and still carve secrets out of it, which
+	-- glob syntax alone can't express.
+	--
+	-- With these globs every path gets a permission decision (allowed
+	-- inside the project, asked outside it), so the judge no longer
+	-- runs for deletions in auto mode. It stays as the safety net if
+	-- these rules are loosened, and still vets commands.
 	['delete_file'] = {
 		opts = {
 			protect = false,
 			require_approval_before = true,
 			judge = true,
+			permissions = {
+				-- Never worth losing: the git store itself
+				always_deny = {
+					'**/.git',
+					'**/.git/**',
+				},
+				-- Credentials and local keys. Confirm rather than deny,
+				-- so a rotated key or a `.env.example` can still be
+				-- removed after a prompt.
+				always_confirm = {
+					'**/.env',
+					'**/.env.*',
+					'**/*.local',
+					'**/*.key',
+					'**/*.pem',
+					'**/*.p12',
+					'**/*.pfx',
+					'**/id_rsa*',
+					'**/id_ed25519*',
+					'**/id_ecdsa*',
+					'**/.netrc',
+					'**/.npmrc',
+					'**/.pypirc',
+					'**/.git-credentials',
+					-- Resolved symlink targets are matched too, so a link
+					-- in the project to one of these still asks.
+					'**/.ssh/**',
+					'**/.gnupg/**',
+					'**/.aws/**',
+					'**/secrets/**',
+				},
+				-- Everything in the project: `*` is the top level and
+				-- `*/**` everything below it. A bare `**` would mean
+				-- the whole machine.
+				always_allow = { '*', '*/**' },
+			},
 		},
 	},
 	['edit_file'] = {
