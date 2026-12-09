@@ -12,12 +12,14 @@ let
   # during startup even when KMS is available. Pin the December release and
   # vendor the dependencies that its CMake would otherwise fetch from the
   # network. The pins come from the release's package-lock.cmake.
-  sunshineVersion = "2026.1202.222431";
+  # LizardByte prunes date-based nightly tags, so pin the commit instead of
+  # the tag. This commit is v2026.1208.44423.
+  sunshineVersion = "2026.1208.44423";
   sunshineSrc = pkgs.fetchFromGitHub {
     owner = "LizardByte";
     repo = "Sunshine";
-    tag = "v${sunshineVersion}";
-    hash = "sha256-+gp99XpYXn+gjVWXx5/3Jhpe1miZmCoF8BIi5hhjULo=";
+    rev = "dd2d240ce5d2ef1f01292c0175d55893803add71";
+    hash = "sha256-Lf9hPEQIBkb254Pf1KajkHI8ErRNbL0PwW7OThaQVYI=";
     fetchSubmodules = true;
   };
 
@@ -38,7 +40,7 @@ let
     pname = "sunshine-ui";
     version = sunshineVersion;
     src = sunshineSrc;
-    npmDepsHash = "sha256-TS2I50QUJRiU3NMvgj+PxLFbTz1sqSPrUeLNR81UjaU=";
+    npmDepsHash = "sha256-HGNGhF48lehzizzRVpfqLvMptwXV7M21jZ3hGKZ9W8A=";
     installPhase = ''
       runHook preInstall
       mkdir -p "$out"
