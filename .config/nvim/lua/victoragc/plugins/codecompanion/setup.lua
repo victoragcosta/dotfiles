@@ -34,6 +34,12 @@ return {
 			title = {
 				position = 'winbar',
 			},
+			-- No split: a chat takes over the window it opens in, `}`/`{` swap
+			-- chats in that window, and hiding a chat brings back the
+			-- alternate buffer, i.e. the code you were reading.
+			window = {
+				layout = 'buffer',
+			},
 		},
 	},
 	interactions = {
