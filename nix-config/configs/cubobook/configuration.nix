@@ -18,8 +18,8 @@
   networking.hostName = "cubobook"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
-  # disabled because it's not that useful
-  services.sunshine.enable = lib.mkForce false;
+  # enabled because I use it when I travel
+  services.sunshine.enable = lib.mkForce true;
 
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";
