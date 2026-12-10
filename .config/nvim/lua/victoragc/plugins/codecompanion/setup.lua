@@ -57,6 +57,12 @@ return {
 					opts = {
 						system_prompt = function(default)
 							return default
+								.. '\n\nOn `/tmp`: other agents keep scratch files there, so enumerating it leaks '
+								.. 'files the caller never knew about. Treat writing into `/tmp` and reading or '
+								.. 'running a path the command names explicitly (e.g. `cat /tmp/x.log`, '
+								.. '`node /tmp/probe.js`) as safe. Treat listing or searching the directory — '
+								.. '`ls /tmp`, `tree /tmp`, `rg ... /tmp`, `find /tmp`, `cat /tmp/*` — as unsafe: '
+								.. 'answer safe=false and say why.'
 								.. '\n\nRespond with raw json only, using exactly this shape:\n'
 								.. '{"safe": true, "reason": "short explanation"}'
 						end,

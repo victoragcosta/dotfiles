@@ -23,13 +23,14 @@ environment: check what is actually installed before writing commands.
 ## Temporary files
 
 - `/tmp` is the scratch space for ad-hoc scripts and throwaway files. Creating,
-  reading, editing and deleting there does not need approval; running anything
-  from it does, so expect a prompt before `node /tmp/...` or `sh /tmp/...`.
-- Do not search `/tmp` with shell commands unless the task genuinely needs
-  something you know is there: it is mostly noise from other programs, and
-  commands that touch it ask for approval. Searching the working directory is
-  fine even when that directory is `/tmp`. Clean up after yourself when you are
-  done with a script.
+  reading, editing and deleting there does not need approval, and a command
+  that names a `/tmp` path explicitly is only vetted by the judge.
+- Do not list or search the directory — `ls /tmp`, `tree /tmp`, `rg ... /tmp`,
+  `find /tmp`, globs like `/tmp/*` — unless the task genuinely needs something
+  you know is there. Other agents keep scratch files there, so enumeration is
+  refused by the judge and asks the user first. Searching the working directory
+  is fine even when that directory is `/tmp`. Clean up after yourself when you
+  are done with a script.
 
 ## Agent memory
 

@@ -28,7 +28,9 @@
 --      a tool error (the same way a JSON decode failure is handled) instead of
 --      letting it reach the tool's setup;
 --   3. skips the post-write diff review for files created under `/tmp`, since
---      that option is not path-aware (see the note at the end of the file).
+--      that option is not path-aware (see the note at the end of the file);
+--   4. routes every command that names `/tmp` to the judge, by clearing the
+--      allow list, so enumerating the directory is judged instead of run.
 --
 -- Required fields that allow JSON null (`flag` is `anyOf string|null`) are
 -- exempt: `remove_nulls` strips nulls before we see the args, so their
@@ -69,6 +71,24 @@ local function enforceable_required(prepared)
 end
 
 local original = Tools._resolve_and_prepare_tool
+
+---Does the command name a path under `/tmp`?
+---@param cmd any
+---@return boolean
+local function mentions_tmp(cmd)
+	if type(cmd) ~= 'string' then
+		return false
+	end
+	if cmd:find('/tmp/', 1, true) then
+		return true
+	end
+	-- `/tmp` as the whole token, before or after a separator or quote
+	local boundary = "[%s;&|<>`()'\"]"
+	return cmd:match('^/tmp$') ~= nil
+		or cmd:match('^/tmp' .. boundary) ~= nil
+		or cmd:match(boundary .. '/tmp$') ~= nil
+		or cmd:match(boundary .. '/tmp' .. boundary) ~= nil
+end
 
 ---@param self CodeCompanion.Tools
 ---@param tool table The tool call from the LLM
@@ -116,7 +136,7 @@ function Tools._resolve_and_prepare_tool(self, tool)
 	-- 3. `/tmp` is scratch space: `create_file`/`overwrite_file` default to
 	-- a diff review after writing, and the option is not path-aware. Skip it
 	-- there so ad-hoc scripts don't need a confirmation; approval rules and
-	-- the `/tmp` execution guard in `tools.lua` are unaffected.
+	-- the judge routing in step 4 are unaffected.
 	if prepared.name == 'create_file' or prepared.name == 'overwrite_file' then
 		local path = prepared.args and prepared.args.filepath
 		if type(path) == 'string' then
@@ -124,6 +144,18 @@ function Tools._resolve_and_prepare_tool(self, tool)
 			if abs == '/tmp' or vim.startswith(abs, '/tmp/') then
 				prepared.opts.require_confirmation_after = false
 			end
+		end
+	end
+
+	-- 4. A command that names `/tmp` is never on the allow list: `ls /tmp`
+	-- and `rg x /tmp` are on it and would otherwise bypass the judge. With
+	-- the list cleared, the command goes to the judge, whose system prompt
+	-- (`setup.lua`) lets explicit reads/writes through and refuses to
+	-- enumerate the directory.
+	if prepared.name == 'run_command' then
+		local cmd = prepared.args and prepared.args.cmd
+		if mentions_tmp(cmd) then
+			prepared.opts.safe_commands = {}
 		end
 	end
 

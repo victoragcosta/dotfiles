@@ -176,13 +176,11 @@ return {
 	['run_command'] = {
 		opts = {
 			judge = true,
-			-- Anything that names `/tmp` asks first, whatever the judge
-			-- would say: ad-hoc scripts are written there, but running
-			-- them is never automatic. Confirm rules are checked before
-			-- `safe_commands`, so `rg x /tmp` prompts too.
-			permissions = {
-				always_confirm = { '*/tmp*' },
-			},
+			-- Commands naming `/tmp` are never on the allow list: `tools-guard`
+			-- clears `safe_commands` for them so every one reaches the judge,
+			-- and the judge's system prompt (`setup.lua`) lets writes and reads
+			-- of explicit paths through while refusing to enumerate the
+			-- directory.
 			-- Commands which can run without approval in auto mode.
 			-- Matching is prefix-based, so these also allow extra arguments.
 			safe_commands = {
