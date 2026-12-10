@@ -53,41 +53,33 @@ in
 
     # Pin versions here if you want reproducibility (e.g. pkg@1.2.3).
     #
-    # chrome-devtools-mcp attaches to the brave-debug window over CDP and
-    # starts it on first use. Attaching (--browserUrl) and launching
-    # (--executablePath) are mutually exclusive modes, hence the explicit
-    # branches. mcp-hub spawns servers with a scrubbed environment (only HOME
-    # survives), so DISPLAY/XAUTHORITY only reach this script because
-    # ~/.config/mcphub/servers.json forwards them; without a display (a hub
-    # started over SSH, say) Chromium cannot open a window, so fall back to a
-    # private headless browser. `--no-usageStatistics` opts out of the usage
-    # data chrome-devtools-mcp sends to Google.
+    # mcp-hub starts every enabled server as soon as Neovim starts, so this
+    # script must not create a browser window itself: opening Neovide (or
+    # nvim) would otherwise pop a Brave instance every single time. Attach
+    # only when a debuggable browser is already running; otherwise let
+    # chrome-devtools-mcp launch Brave on the first browser tool call. The
+    # profile is the same one brave-debug uses, so manual logins persist.
+    #
+    # Attaching (--browserUrl) and launching (--executablePath) are mutually
+    # exclusive modes, hence the explicit branches. mcp-hub spawns servers
+    # with a scrubbed environment (only HOME survives), so DISPLAY/XAUTHORITY
+    # only reach this script because ~/.config/mcphub/servers.json forwards
+    # them; without a display Chromium cannot open a window, so launch
+    # headless. `--no-usageStatistics` opts out of the usage data
+    # chrome-devtools-mcp sends to Google.
     (pkgs.writeShellApplication {
       name = "mcp-chrome-devtools";
       runtimeInputs = [
         pkgs.nodejs_22
         pkgs.pnpm
         pkgs.curl
-        pkgs.coreutils
-        pkgs.util-linux
-        braveDebug
       ];
       text = ''
         cdpUrl="http://127.0.0.1:9222"
 
-        # Nothing listening yet: start the shared browser, detached, with its
-        # stdio redirected - this process's stdout carries the MCP JSON-RPC
-        # stream. Only worthwhile when there is a display to open on.
-        if [ -n "''${DISPLAY:-}" ] && ! curl -sf -m 1 "$cdpUrl/json/version" >/dev/null 2>&1; then
-          setsid brave-debug </dev/null >/dev/null 2>&1 &
-          for _ in $(seq 1 40); do
-            sleep 0.5
-            curl -sf -m 1 "$cdpUrl/json/version" >/dev/null 2>&1 && break
-          done
-        fi
-
-        # No --idleTimeout here: the attached browser belongs to the user, so
-        # the server must not close it when the agent goes quiet.
+        # A brave-debug window (or any other Chrome with CDP on 9222) is
+        # already running: attach to it and never close it behind the user's
+        # back. No --idleTimeout in this mode.
         if curl -sf -m 1 "$cdpUrl/json/version" >/dev/null 2>&1; then
           exec pnpm dlx chrome-devtools-mcp@latest \
             --no-usageStatistics \
@@ -95,10 +87,13 @@ in
             "$@"
         fi
 
-        # Fallback: launch a private browser, headless when no display exists.
-        # It exits after 30 idle minutes, unlike brave-debug.
+        # Launch mode. chrome-devtools-mcp only starts the browser when a
+        # tool actually needs a page, so merely opening Neovim stays quiet.
+        # The idle timeout closes a browser the agent left behind; the next
+        # tool call reopens it with the same persistent profile.
         launchArgs=(
           --executablePath ${pkgs.brave}/bin/brave
+          --userDataDir "$HOME/.cache/brave-debug"
           --idleTimeout 30m
           --no-usageStatistics
         )
