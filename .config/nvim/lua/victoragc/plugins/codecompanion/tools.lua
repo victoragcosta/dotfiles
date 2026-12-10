@@ -78,6 +78,35 @@ return {
 			require_confirmation_after = false,
 		},
 	},
+	-- Memory lives in `<cwd>/memories`, so it is per-project: whatever has
+	-- to be visible from every directory belongs in `machine.md` instead.
+	-- Writes under `/memories` run unattended; edits to the mounted rules
+	-- ask first, because rules become part of every future system prompt.
+	['memory'] = {
+		opts = {
+			---@param tool CodeCompanion.Tools.Tool
+			---@return boolean
+			require_approval_before = function(tool)
+				local args = tool.args or {}
+				if args.command == 'view' then
+					return false
+				end
+
+				---@param path any
+				---@return boolean
+				local function under_rules(path)
+					return type(path) == 'string' and vim.startswith(path, '/rules')
+				end
+
+				return under_rules(args.path) or under_rules(args.old_path) or under_rules(args.new_path)
+			end,
+			-- Rules are autoloaded from `setup.lua`; mounting them here only
+			-- lets agents read a rule on demand, or propose an edit.
+			whitelist = {
+				{ path = '~/.config/nvim/rules', as = '/rules' },
+			},
+		},
+	},
 	['run_command'] = {
 		opts = {
 			judge = true,
@@ -172,7 +201,9 @@ return {
 		-- mcphub registers one tool group per MCP server. Adding the
 		-- `context7` group here gives every new chat the docs tools
 		-- (`resolve_library_id`, `query_docs`) without `@context7`.
-		default_tools = { 'context7' },
+		-- `memory` lists `<cwd>/memories` in the tool prompt, so every chat
+		-- knows what this project already learned.
+		default_tools = { 'context7', 'memory' },
 		-- safe_commands is only honoured in auto mode. Anything not
 		-- on the list is vetted by the judge and only prompts if
 		-- the judge rejects it or can't reach a verdict.

@@ -1,0 +1,4 @@
+# CodeCompanion's memory tool roots its store at `<cwd>/memories`, so every
+# project repo grows one. Git falls back to this file ($XDG_CONFIG_HOME/git/ignore)
+# when core.excludesFile is unset.
+memories/

@@ -80,6 +80,19 @@ return {
 					},
 				},
 			},
+			slash_commands = {
+				-- Agent memory is `<cwd>/memories` (see `tools.lua` for the
+				-- `/rules` mount). Review it here; the float keeps the chat
+				-- in its window, and oil is already the file manager.
+				memory = {
+					description = "Review this project's agent memories",
+					callback = function()
+						local root = require('codecompanion.memory').get_root()
+						vim.fn.mkdir(root, 'p')
+						require('oil').open_float(root)
+					end,
+				},
+			},
 		},
 		-- Matches the chat default; `cwd-adapter.lua` keeps both in sync with
 		-- the current folder.

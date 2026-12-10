@@ -19,3 +19,21 @@ environment: check what is actually installed before writing commands.
 - The shell is zsh and commands may run non-interactively, so do not rely on
   aliases.
 - Prefer `rg` over `grep -R` and `fd` over `find`.
+
+## Agent memory
+
+The `memory` tool keeps a per-project store in `<cwd>/memories`. Its index is
+already in your prompt; read one file when its name matches the task, not the
+whole directory.
+
+- Save what the next agent cannot rediscover cheaply: commands that work (and
+  those that fail, with why), environment quirks, project conventions,
+  decisions and their reasoning. One topic per file, descriptive file name
+  (`pnpm-test-quirks.md`, not `notes.md`).
+- Update an existing memory before creating another; delete or rename entries
+  that went stale. No secrets, tokens or transient task state.
+- Project memory is invisible from other directories. A finding that holds for
+  every project here (tool availability, NixOS behaviour, global conventions)
+  belongs in this file instead — it is mounted as `/rules`, and edits to it ask
+  for confirmation, so keep them short and factual.
+
