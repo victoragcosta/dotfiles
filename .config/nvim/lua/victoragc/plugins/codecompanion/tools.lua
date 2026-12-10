@@ -1,5 +1,27 @@
 -- `interactions.chat.tools` for CodeCompanion: per-tool overrides plus the
 -- defaults applied to every new chat.
+
+-- Readable without asking: Neovim's runtime, plugin clones, logs and this
+-- dotfiles-managed config. The `~/dotfiles` entries are the real path behind
+-- the `~/.config/nvim` symlink — an allow rule has to match both forms, since
+-- symlinked tools are only allowed when their target is allowed too.
+local nvim_read_paths = {
+	'~/.local/share/nvim',
+	'~/.local/share/nvim/**',
+	'~/.local/state/nvim',
+	'~/.local/state/nvim/**',
+	'~/.cache/nvim',
+	'~/.cache/nvim/**',
+	'~/.config/nvim',
+	'~/.config/nvim/**',
+	'~/dotfiles/.config/nvim',
+	'~/dotfiles/.config/nvim/**',
+}
+
+-- Scratch space. File tools may create, read, edit and delete here freely;
+-- executing from it (`run_command`) still asks.
+local tmp_paths = { '/tmp', '/tmp/**' }
+
 return {
 	['web_search'] = {
 		opts = {
@@ -9,6 +31,11 @@ return {
 	['read_file'] = {
 		opts = {
 			require_approval_before = false,
+			-- Reads of Neovim's own trees and `/tmp` never prompt, even
+			-- though they live outside the project.
+			permissions = {
+				always_allow = vim.list_extend(vim.deepcopy(nvim_read_paths), tmp_paths),
+			},
 		},
 	},
 	-- The default is a function, which the session serialiser can't encode
@@ -16,6 +43,20 @@ return {
 		enabled = true,
 		opts = {
 			require_approval_before = false,
+		},
+	},
+	['create_file'] = {
+		opts = {
+			permissions = {
+				always_allow = vim.deepcopy(tmp_paths),
+			},
+		},
+	},
+	['overwrite_file'] = {
+		opts = {
+			permissions = {
+				always_allow = vim.deepcopy(tmp_paths),
+			},
 		},
 	},
 	-- In auto mode permission rules run before `protect` and the judge:
@@ -66,8 +107,9 @@ return {
 				},
 				-- Everything in the project: `*` is the top level and
 				-- `*/**` everything below it. A bare `**` would mean
-				-- the whole machine.
-				always_allow = { '*', '*/**' },
+				-- the whole machine. `/tmp` is scratch space, not
+				-- valuable enough to guard.
+				always_allow = vim.list_extend(vim.deepcopy({ '*', '*/**' }), tmp_paths),
 			},
 		},
 	},
@@ -76,6 +118,9 @@ return {
 			-- Apply edits without asking before or confirming after
 			require_approval_before = false,
 			require_confirmation_after = false,
+			permissions = {
+				always_allow = vim.deepcopy(tmp_paths),
+			},
 		},
 	},
 	-- Memory lives in `<cwd>/memories`, so it is per-project: whatever has
@@ -110,6 +155,13 @@ return {
 	['run_command'] = {
 		opts = {
 			judge = true,
+			-- Anything that names `/tmp` asks first, whatever the judge
+			-- would say: ad-hoc scripts are written there, but running
+			-- them is never automatic. Confirm rules are checked before
+			-- `safe_commands`, so `rg x /tmp` prompts too.
+			permissions = {
+				always_confirm = { '*/tmp*' },
+			},
 			-- Commands which can run without approval in auto mode.
 			-- Matching is prefix-based, so these also allow extra arguments.
 			safe_commands = {

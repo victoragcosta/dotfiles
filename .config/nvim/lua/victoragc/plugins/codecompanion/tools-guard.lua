@@ -26,7 +26,9 @@
 --   1. aliases the spellings the model actually emits onto the schema name;
 --   2. reports a call that is still missing a required argument to the LLM as
 --      a tool error (the same way a JSON decode failure is handled) instead of
---      letting it reach the tool's setup.
+--      letting it reach the tool's setup;
+--   3. skips the post-write diff review for files created under `/tmp`, since
+--      that option is not path-aware (see the note at the end of the file).
 --
 -- Required fields that allow JSON null (`flag` is `anyOf string|null`) are
 -- exempt: `remove_nulls` strips nulls before we see the args, so their
@@ -109,6 +111,20 @@ function Tools._resolve_and_prepare_tool(self, tool)
 		})
 		self.status = self.constants.STATUS_ERROR
 		return nil, 'missing required arguments', true
+	end
+
+	-- 3. `/tmp` is scratch space: `create_file`/`overwrite_file` default to
+	-- a diff review after writing, and the option is not path-aware. Skip it
+	-- there so ad-hoc scripts don't need a confirmation; approval rules and
+	-- the `/tmp` execution guard in `tools.lua` are unaffected.
+	if prepared.name == 'create_file' or prepared.name == 'overwrite_file' then
+		local path = prepared.args and prepared.args.filepath
+		if type(path) == 'string' then
+			local abs = vim.fs.normalize(vim.fs.abspath(path))
+			if abs == '/tmp' or vim.startswith(abs, '/tmp/') then
+				prepared.opts.require_confirmation_after = false
+			end
+		end
 	end
 
 	return prepared, err, false

@@ -20,6 +20,17 @@ environment: check what is actually installed before writing commands.
   aliases.
 - Prefer `rg` over `grep -R` and `fd` over `find`.
 
+## Temporary files
+
+- `/tmp` is the scratch space for ad-hoc scripts and throwaway files. Creating,
+  reading, editing and deleting there does not need approval; running anything
+  from it does, so expect a prompt before `node /tmp/...` or `sh /tmp/...`.
+- Do not search `/tmp` with shell commands unless the task genuinely needs
+  something you know is there: it is mostly noise from other programs, and
+  commands that touch it ask for approval. Searching the working directory is
+  fine even when that directory is `/tmp`. Clean up after yourself when you are
+  done with a script.
+
 ## Agent memory
 
 The `memory` tool keeps a per-project store in `<cwd>/memories`. Its index is
