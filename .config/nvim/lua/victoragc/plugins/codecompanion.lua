@@ -57,6 +57,12 @@ require('mcphub').setup {
 --   keymaps.lua   CodeCompanion keymaps and the `cc` abbreviation
 require('codecompanion').setup(require 'victoragc.plugins.codecompanion.setup')
 
+-- After `setup`, so `codecompanion.interactions.chat.tools` is loaded. A
+-- decoded tool call missing a required argument (DeepSeek often sends
+-- `command` instead of `cmd`) otherwise crashes `run_command`'s setup in
+-- `vim.split` and aborts the whole tool run.
+require 'victoragc.plugins.codecompanion.tools-guard'
+
 -- After `setup`, so it can replace the fallback adapter in `setup.lua`.
 require('victoragc.plugins.codecompanion.cwd-adapter').setup()
 
