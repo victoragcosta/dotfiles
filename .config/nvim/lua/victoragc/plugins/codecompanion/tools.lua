@@ -45,6 +45,27 @@ return {
 			require_approval_before = false,
 		},
 	},
+	-- The builtin searches only ever look at the cwd. These take a `path`, for
+	-- Neovim's trees, other checkouts or `/tmp`. Searching the cwd needs no
+	-- approval; the Neovim trees are allowed outright; anything else asks.
+	['grep_search_path'] = {
+		path = 'victoragc.plugins.codecompanion.tools.grep_search_path',
+		opts = {
+			require_approval_before = false,
+			permissions = {
+				always_allow = vim.deepcopy(nvim_read_paths),
+			},
+		},
+	},
+	['file_search_path'] = {
+		path = 'victoragc.plugins.codecompanion.tools.file_search_path',
+		opts = {
+			require_approval_before = false,
+			permissions = {
+				always_allow = vim.deepcopy(nvim_read_paths),
+			},
+		},
+	},
 	['create_file'] = {
 		opts = {
 			permissions = {

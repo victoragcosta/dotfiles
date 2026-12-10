@@ -57,6 +57,21 @@ require('mcphub').setup {
 --   keymaps.lua   CodeCompanion keymaps and the `cc` abbreviation
 require('codecompanion').setup(require 'victoragc.plugins.codecompanion.setup')
 
+-- The path-aware searches are opt-in through the `agent` and `files` groups
+-- rather than `default_tools`. Append them here, after `setup`: the config is
+-- merged with `vim.tbl_deep_extend`, which merges the `tools` lists by index,
+-- so declaring the groups in `tools.lua` would replace `create_file` and
+-- friends instead of extending them.
+for _, group in ipairs { 'agent', 'files' } do
+	local group_config =
+		require('codecompanion.config').interactions.chat.tools.groups[group]
+	for _, tool in ipairs { 'grep_search_path', 'file_search_path' } do
+		if not vim.tbl_contains(group_config.tools, tool) then
+			table.insert(group_config.tools, tool)
+		end
+	end
+end
+
 -- After `setup`, so `codecompanion.interactions.chat.tools` is loaded. A
 -- decoded tool call missing a required argument (DeepSeek often sends
 -- `command` instead of `cmd`) otherwise crashes `run_command`'s setup in
