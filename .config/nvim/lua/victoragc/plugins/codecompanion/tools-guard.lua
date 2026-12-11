@@ -6,14 +6,13 @@
 -- (`_resolve_and_prepare_tool` only merges `opts`). So this can't be fixed
 -- from `tools.lua`.
 --
--- Two failure modes reach the same crash:
+-- Two DeepSeek quirks used to reach the same crash or a useless prompt:
 --
---   * DeepSeek is inconsistent about the spelling of the command argument and
---     often sends `{"command": "..."}` (or the Claude-Code shape
---     `{"tool_name": ..., "tool_input": {"command": ...}}`) instead of
---     `{"cmd": "..."}`. The JSON decodes, so `run_command`'s setup does
+--   * DeepSeek often sends the command in `command` (or wraps the call in
+--     the Claude-Code shape `{"tool_name": ..., "tool_input": {"command":
+--     ...}}`) instead of `{"cmd": "..."}`. `run_command`'s setup then does
 --     `vim.split(args.cmd, " ")` with nil and throws `expected string, got
---     nil`.
+--     nil`. It also appends empty placeholder calls next to real ones.
 --   * A truncated stream (thinking tokens count towards `max_tokens`) can
 --     stop after the tool name, leaving `arguments` as `""`, which
 --     `tools/init.lua` turns into `{}`.
@@ -23,10 +22,12 @@
 -- throws again — hence the burst of identical tracebacks per message.
 --
 -- Wrapping `Tools._resolve_and_prepare_tool`:
---   1. aliases the spellings the model actually emits onto the schema name;
---   2. reports a call that is still missing a required argument to the LLM as
---      a tool error (the same way a JSON decode failure is handled) instead of
---      letting it reach the tool's setup;
+--   1. accepts exactly one shape for `run_command` and reports any other
+--      shape, including a blank or missing `cmd`, to the LLM as a tool error
+--      that shows the shape to use;
+--   2. reports a call that is still missing a required argument to the LLM
+--      as a tool error (the same way a JSON decode failure is handled)
+--      instead of letting it reach the tool's setup;
 --   3. skips the post-write diff review for files created under `/tmp`, since
 --      that option is not path-aware (see the note at the end of the file);
 --   4. routes every command that names `/tmp` to the judge, by clearing the
@@ -36,7 +37,6 @@
 -- exempt: `remove_nulls` strips nulls before we see the args, so their
 -- absence is legitimate.
 local Tools = require('codecompanion.interactions.chat.tools')
-local log = require('codecompanion.utils.log')
 
 ---@param prop table The schema of a single property
 ---@return boolean
@@ -90,6 +90,91 @@ local function mentions_tmp(cmd)
 		or cmd:match(boundary .. '/tmp' .. boundary) ~= nil
 end
 
+local RUN_COMMAND_SHAPE = '{"cmd": "<complete shell command>", "flag": null}'
+
+---Validate `run_command` against its one accepted shape.
+---
+---The schema names the command `cmd`, but DeepSeek often renames it to
+---`command` or wraps the call in a `tool_name`/`tool_input` envelope. Guessing
+---what an alias meant hides the mistake; instead, tell the model exactly what
+---it did wrong and what the call should look like. The error stays in its
+---context, so one correction covers the rest of the conversation.
+---@param args table|string The decoded tool arguments
+---@return string|nil problem
+local function invalid_run_command(args)
+	if type(args) ~= 'table' then
+		return string.format(
+			'You called the `run_command` tool with something other than a JSON object. Its only accepted shape is `%s`. Re-issue the call as one JSON object with that shape.',
+			RUN_COMMAND_SHAPE
+		)
+	end
+
+	local is_array = false
+	for key in pairs(args) do
+		if type(key) == 'number' then
+			is_array = true
+			break
+		end
+	end
+	if is_array then
+		return string.format(
+			'You called the `run_command` tool with a JSON array instead of an object. Its only accepted shape is `%s`. Re-issue the call as one JSON object with that shape.',
+			RUN_COMMAND_SHAPE
+		)
+	end
+
+	local unknown = {}
+	for key in pairs(args) do
+		if key ~= 'cmd' and key ~= 'flag' then
+			table.insert(unknown, key)
+		end
+	end
+	table.sort(unknown)
+
+	if #unknown > 0 then
+		local listed = table.concat(
+			vim.tbl_map(function(key)
+				return '`' .. tostring(key) .. '`'
+			end, unknown),
+			', '
+		)
+
+		local hint = ''
+		if vim.tbl_contains(unknown, 'command') then
+			hint = hint .. ' Put the shell command in `cmd`, not `command`.'
+		end
+		if vim.tbl_contains(unknown, 'tool_name') or vim.tbl_contains(unknown, 'tool_input') then
+			hint = hint .. ' Do not wrap the call in a `tool_name`/`tool_input` envelope.'
+		end
+
+		return string.format(
+			'You called the `run_command` tool with the unsupported argument%s %s.%s Its only accepted shape is `%s`. Re-issue the call with exactly that shape.',
+			#unknown == 1 and '' or 's',
+			listed,
+			hint,
+			RUN_COMMAND_SHAPE
+		)
+	end
+
+	if args.cmd == nil or args.cmd == vim.NIL then
+		return 'You called the `run_command` tool without its required `cmd` parameter. `cmd` must be a non-empty string containing the complete shell command, e.g. `{"cmd": "pnpm lint", "flag": null}`. Re-issue the call with `cmd` filled in.'
+	end
+
+	if type(args.cmd) ~= 'string' then
+		return 'You called the `run_command` tool with a non-string `cmd`. `cmd` is required and must be a string containing the complete shell command, e.g. `{"cmd": "pnpm lint", "flag": null}`. Re-issue the call with `cmd` filled in.'
+	end
+
+	if vim.trim(args.cmd) == '' then
+		return 'You called the `run_command` tool with an empty `cmd`, but `cmd` is a required parameter. Put the complete shell command in `cmd`, e.g. `{"cmd": "pnpm lint", "flag": null}`, and re-issue the call.'
+	end
+
+	if args.flag ~= nil and args.flag ~= vim.NIL and type(args.flag) ~= 'string' then
+		return 'You called the `run_command` tool with a non-string `flag`. `flag` is optional: use a string such as `"testing"` for a test run, or omit it (or pass `null`) otherwise. Re-issue the call as e.g. `{"cmd": "pnpm lint", "flag": null}`.'
+	end
+
+	return nil
+end
+
 ---@param self CodeCompanion.Tools
 ---@param tool table The tool call from the LLM
 ---@return table|nil, string|nil, boolean|nil
@@ -101,22 +186,22 @@ function Tools._resolve_and_prepare_tool(self, tool)
 
 	local args = prepared.args or {}
 
-	-- 1. Alias the spellings the model emits onto the schema's name
-	if args.cmd == nil then
-		local alias = args.command
-		if alias == nil and type(args.tool_input) == 'table' then
-			alias = args.tool_input.command
-		end
-		if type(alias) == 'string' then
-			args.cmd = alias
-			log:debug('[tools-guard] aliased `command` to `cmd` for the `%s` tool', prepared.name)
+	-- 1. `run_command` accepts exactly one shape. Report anything else back
+	-- to the LLM with the shape to use; never guess what an alias meant.
+	if prepared.name == 'run_command' then
+		local problem = invalid_run_command(args)
+		if problem then
+			self.chat:add_tool_output(prepared, { content = problem })
+			self.status = self.constants.STATUS_ERROR
+			return nil, 'invalid run_command shape', true
 		end
 	end
 
 	-- 2. Enforce required arguments before any tool setup can run
 	local missing = {}
 	for _, key in ipairs(enforceable_required(prepared)) do
-		if args[key] == nil or args[key] == vim.NIL then
+		local value = args[key]
+		if value == nil or value == vim.NIL then
 			table.insert(missing, key)
 		end
 	end
