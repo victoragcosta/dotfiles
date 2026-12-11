@@ -78,6 +78,12 @@ end
 -- `vim.split` and aborts the whole tool run.
 require 'victoragc.plugins.codecompanion.tools-guard'
 
+-- Every outgoing HTTP body is forced to valid UTF-8 before it is encoded. One
+-- stray byte from a tool result otherwise makes the provider reject the
+-- request with "invalid unicode code point", and the message that carries it
+-- stays in the history, so every later submit fails too.
+require 'victoragc.plugins.codecompanion.utf8-guard'
+
 -- After `setup`, so it can replace the fallback adapter in `setup.lua`.
 require('victoragc.plugins.codecompanion.cwd-adapter').setup()
 

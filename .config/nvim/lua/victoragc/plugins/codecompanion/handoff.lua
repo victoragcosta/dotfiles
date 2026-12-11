@@ -5,76 +5,11 @@
 -- transcript.
 local M = {}
 
-local REPLACEMENT_CHARACTER = '\xEF\xBF\xBD'
-
----Replace invalid UTF-8 sequences with U+FFFD.
----
----Tool output (journalctl, binary files) can contain arbitrary bytes, and a
----single bad sequence makes the provider reject the whole request as invalid
----JSON. That matters even more when a transcript copies those bytes into a
----new chat.
----@param text string
----@return string
-local function sanitize_utf8(text)
-	local out = {}
-	local index, length = 1, #text
-
-	while index <= length do
-		local byte = text:byte(index)
-		local char_length, valid = 0, false
-
-		if byte < 0x80 then
-			char_length, valid = 1, true
-		elseif byte >= 0xC2 and byte <= 0xDF then
-			char_length, valid = 2, true
-		elseif byte >= 0xE0 and byte <= 0xEF then
-			char_length, valid = 3, true
-		elseif byte >= 0xF0 and byte <= 0xF4 then
-			char_length, valid = 4, true
-		end
-
-		if valid and index + char_length - 1 <= length then
-			local second = text:byte(index + 1)
-
-			-- Reject overlong encodings and UTF-16 surrogate code points.
-			if char_length == 3 then
-				if byte == 0xE0 and second < 0xA0 then
-					valid = false
-				elseif byte == 0xED and second > 0x9F then
-					valid = false
-				end
-			elseif char_length == 4 then
-				if byte == 0xF0 and second < 0x90 then
-					valid = false
-				elseif byte == 0xF4 and second > 0x8F then
-					valid = false
-				end
-			end
-
-			if valid then
-				for continuation = index + 1, index + char_length - 1 do
-					local next_byte = text:byte(continuation)
-					if next_byte < 0x80 or next_byte > 0xBF then
-						valid = false
-						break
-					end
-				end
-			end
-		else
-			valid = false
-		end
-
-		if valid then
-			table.insert(out, text:sub(index, index + char_length - 1))
-			index = index + char_length
-		else
-			table.insert(out, REPLACEMENT_CHARACTER)
-			index = index + 1
-		end
-	end
-
-	return table.concat(out)
-end
+-- Tool output (journalctl, binary files) can contain arbitrary bytes, and a
+-- single bad sequence makes the provider reject the whole request as invalid
+-- JSON. That matters even more when a transcript copies those bytes into a
+-- new chat; the HTTP guard applies the same sanitizer to every request body.
+local sanitize_utf8 = require('victoragc.plugins.codecompanion.utf8').sanitize
 
 ---Take at most `max_bytes` from the end of `text` without splitting a UTF-8
 ---character in half.
