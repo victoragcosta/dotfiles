@@ -21,9 +21,6 @@
     autosuggestions.enable = true;
     syntaxHighlighting.enable = true;
     setOptions = [ "EXTENDED_GLOB" ];
-    interactiveShellInit = lib.optionalString config.my.desktop.enable ''
-      source ${pkgs.zsh-vi-mode}/share/zsh-vi-mode/zsh-vi-mode.plugin.zsh
-    '';
     shellAliases = {
       "cd.." = "cd ..";
       "cd." = "cd ..";
@@ -42,11 +39,19 @@
   };
   programs.zsh.ohMyZsh = {
     enable = true;
+    theme = "agnoster";
+    # Keep this list in sync with ~/.zshrc for non-NixOS machines.
+    plugins = [
+      "git"
+      "gpg-agent"
+      "asdf"
+      "rust"
+      "bun"
+      "python"
+      "pip"
+    ];
   };
   environment.shells = [ pkgs.zsh ];
-  environment.variables = lib.optionalAttrs config.my.desktop.enable {
-    ZVM_SYSTEM_CLIPBOARD_ENABLED = "true";
-  };
 
   users.defaultUserShell = pkgs.zsh;
 
