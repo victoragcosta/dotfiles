@@ -5,8 +5,9 @@ vim.loader.enable()
 vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
--- Set to true if you have a Nerd Font installed and selected in the terminal
-vim.g.have_nerd_font = true
+-- Set to true if you have a Nerd Font installed and selected in the terminal.
+-- Set NVIM_NERD_FONT=0 in terminals without a Nerd Font (e.g. JuiceSSH).
+vim.g.have_nerd_font = vim.env.NVIM_NERD_FONT ~= '0'
 
 -- [[ Setting options ]]
 -- See `:help vim.opt`
@@ -93,7 +94,65 @@ vim.opt.scrolloff = 15
 vim.opt.confirm = true
 
 -- Better colors for terminal
-vim.opt.termguicolors = true
+--
+-- Do not force 24-bit colour unconditionally: Android SSH clients such as
+-- JuiceSSH often advertise 256 colours (or even TERM=linux) without setting
+-- COLORTERM. Sending RGB sequences to them makes the palette look wrong.
+-- NVIM_TRUECOLOR=1/0 can override the detection.
+local function env_bool(name)
+	local value = vim.env[name]
+	if value == nil or value == '' then return nil end
+	value = value:lower()
+	if value == '1' or value == 'true' or value == 'yes' or value == 'on' then return true end
+	if value == '0' or value == 'false' or value == 'no' or value == 'off' then return false end
+	return nil
+end
+
+local term = (vim.env.TERM or ''):lower()
+local colorterm = (vim.env.COLORTERM or ''):lower()
+local truecolor = env_bool 'NVIM_TRUECOLOR'
+if truecolor == nil then
+	truecolor = colorterm == 'truecolor'
+		or colorterm == '24bit'
+		or term:find('truecolor', 1, true) ~= nil
+		or term:find('direct', 1, true) ~= nil
+end
+vim.g.truecolor = truecolor
+vim.opt.termguicolors = truecolor
+
+-- Neovim may emit SGR 4:3 (undercurl) even when the terminfo entry does not
+-- advertise support. Terminals that do not understand the colon subparameter
+-- can render the whole highlight incorrectly. NVIM_UNDERCURL=1/0 overrides.
+local undercurl = env_bool 'NVIM_UNDERCURL'
+if undercurl == nil then undercurl = truecolor end
+vim.g.undercurl = undercurl
+
+local function plain_underline()
+	if vim.g.undercurl then return end
+	for _, name in ipairs(vim.fn.getcompletion('', 'highlight')) do
+		local ok, hl = pcall(vim.api.nvim_get_hl, 0, { name = name })
+		if ok and hl and not hl.link then
+			local changed = false
+			if hl.undercurl then
+				hl.undercurl = nil
+				hl.underline = true
+				hl.sp = nil
+				changed = true
+			end
+			if hl.cterm and hl.cterm.undercurl then
+				hl.cterm.undercurl = nil
+				hl.cterm.underline = true
+				changed = true
+			end
+			if changed then vim.api.nvim_set_hl(0, name, hl) end
+		end
+	end
+end
+
+vim.api.nvim_create_autocmd('ColorScheme', {
+	desc = 'Use plain underline when undercurl is unsupported',
+	callback = plain_underline,
+})
 
 -- Set what will be saved in sessions
 vim.opt.sessionoptions = table.concat({
