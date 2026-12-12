@@ -153,8 +153,16 @@ in
         settings = {
           # KWin's screencast stops producing frames while the session is
           # locked, so it cannot be used to unlock remotely. KMS captures the
-          # lock screen and works with KWin overlays disabled (see deskcubo).
+          # lock screen too, which is what makes remote unlocking possible.
           capture = "kms";
+          # Mesa 26.3.1's RADV discards the contents of the imported KMS
+          # scanout buffer when the Vulkan encoder transitions it from
+          # VK_IMAGE_LAYOUT_UNDEFINED. That blanks the host display (it looks
+          # like flickering as windows redraw) and sends black frames to the
+          # client (Sunshine issue #6153). VAAPI uses the same hardware
+          # encoder without touching the scanout buffer. Revisit once the
+          # #6156 fix is in a Sunshine release.
+          encoder = "vaapi";
           back_button_timeout = 2000;
           # The admin UI is reached through the host's Tailscale name, so that
           # origin must be allowed for state-changing POSTs (e.g. sending a PIN).
@@ -173,31 +181,40 @@ in
           env = {
             PATH = "$(PATH):$(HOME)/.local/bin";
           };
-          apps = [
-            {
-              # Skip the global monitor switch so this stays on the 1440p
-              # DP-3 display instead of switching to the 1080p TV.
-              name = "1440p Desktop";
-              exclude-global-prep-cmd = true;
-              image-path = "desktop.png";
-            }
-            {
-              name = "Desktop";
-              image-path = "desktop.png";
-            }
-            {
-              name = "Steam Big Picture";
-              prep-cmd = [
-                {
-                  do = "steam-run-url steam://open/bigpicture";
-                  undo = "steam-run-url steam://close/bigpicture";
-                }
-              ];
-              image-path = "steam.png";
-            }
-          ];
+          apps =
+            lib.optionals cfg.switch-screen [
+              {
+                # Skip the global monitor switch so this stays on the 1440p
+                # DP-3 display instead of switching to the 1080p TV. Only
+                # offered on hosts that actually have a display to switch to.
+                name = "1440p Desktop";
+                exclude-global-prep-cmd = true;
+                image-path = "desktop.png";
+              }
+            ]
+            ++ [
+              {
+                name = "Desktop";
+                image-path = "desktop.png";
+              }
+              {
+                name = "Steam Big Picture";
+                prep-cmd = [
+                  {
+                    do = "steam-run-url steam://open/bigpicture";
+                    undo = "steam-run-url steam://close/bigpicture";
+                  }
+                ];
+                image-path = "steam.png";
+              }
+            ];
         };
       };
+
+      # VAAPI encodes through an EGL context and asks for high priority.
+      # The NixOS module only grants CAP_SYS_ADMIN, so add CAP_SYS_NICE too;
+      # otherwise Sunshine warns and drops frames when the GPU is busy.
+      security.wrappers.sunshine.capabilities = lib.mkForce "cap_sys_admin,cap_sys_nice+p";
 
       # A service used to fix steam not starting when running from sunshine
       # See https://discourse.nixos.org/t/sunshine-self-hosted-game-stream/25608/24
