@@ -20,6 +20,9 @@
 
   # enabled because I use it when I travel
   services.sunshine.enable = lib.mkForce true;
+  # No TV/1440p display to switch to on a laptop, so keep the screen-switch
+  # prep commands and the 1440p Desktop app entry out of Sunshine.
+  services.sunshine.switch-screen = lib.mkForce false;
 
   # Configure network proxy if necessary
   # networking.proxy.default = "http://user:password@proxy:port/";
