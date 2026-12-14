@@ -50,6 +50,8 @@ require('mcphub').setup {
 --   tools.lua     `interactions.chat.tools` (safe commands, approvals)
 --   adapters.lua  DeepSeek personal/work, ChatGPT and Gemini
 --   cwd-adapter.lua  default chat/inline adapter per folder
+--   layout.lua    change/persist the chat layout (<leader>cl,
+--                 :CodeCompanionLayout)
 --   title-fix.lua workaround for codecompanion-history PR #79
 --   title.lua     force a fresh title (<leader>ct,
 --                 :CodeCompanionRegenerateTitle)
