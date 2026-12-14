@@ -1,3 +1,11 @@
+-- CodeCompanion's DeepSeek schema pins `max_tokens` to 8192, overriding the
+-- API's own default. Thinking tokens count towards the limit, so a long
+-- reasoning turn can hit the cap before emitting text or a tool call;
+-- CodeCompanion then ends the turn and hands the chat back until the next
+-- prompt. DeepSeek's default is 64K in thinking mode, or 128K with
+-- `reasoning_effort = max` (the adapter's default), so match that.
+local DEEPSEEK_MAX_TOKENS = 131072
+
 return {
 	http = {
 		deepseek = function()
@@ -9,6 +17,9 @@ return {
 				formatted_name = 'DeepSeek (personal)',
 				env = {
 					api_key = 'file:~/dotfiles/.deepseek_api_key.local',
+				},
+				schema = {
+					max_tokens = { default = DEEPSEEK_MAX_TOKENS },
 				},
 				-- Background tasks request a structured response. DeepSeek
 				-- supports `json_object`, not OpenAI's `json_schema`, so
@@ -45,10 +56,13 @@ return {
 		end,
 		deepseek_work = function()
 			return require('codecompanion.adapters').extend('deepseek', {
-				-- See the note on `deepseek` above.
+				-- See the notes on `deepseek` above.
 				formatted_name = 'DeepSeek (work)',
 				env = {
 					api_key = 'file:~/dotfiles/.deepseek_api_key_work.local',
+				},
+				schema = {
+					max_tokens = { default = DEEPSEEK_MAX_TOKENS },
 				},
 			})
 		end,
