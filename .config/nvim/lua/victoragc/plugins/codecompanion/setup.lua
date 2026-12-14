@@ -1,4 +1,5 @@
 local adapters = require 'victoragc.plugins.codecompanion.adapters'
+local layout = require 'victoragc.plugins.codecompanion.layout'
 local tools = require 'victoragc.plugins.codecompanion.tools'
 
 return {
@@ -34,11 +35,12 @@ return {
 			title = {
 				position = 'winbar',
 			},
-			-- No split: a chat takes over the window it opens in, `}`/`{` swap
-			-- chats in that window, and hiding a chat brings back the
-			-- alternate buffer, i.e. the code you were reading.
+			-- No split by default: a chat takes over the window it opens in,
+			-- `}`/`{` swap chats in that window, and hiding a chat brings back
+			-- the alternate buffer, i.e. the code you were reading. The choice
+			-- can be changed at runtime and persisted (see layout.lua).
 			window = {
-				layout = 'buffer',
+				layout = layout.load() or 'buffer',
 			},
 		},
 	},
