@@ -105,6 +105,9 @@
       packages = {
         x86_64-linux = {
           cubopi-sd-image = self.nixosConfigurations.cubopi.config.system.build.sdImage;
+          git-wt-clone =
+            nixpkgs.legacyPackages.x86_64-linux.callPackage ./packages/git-wt-clone/package.nix
+              { };
         };
       };
     };

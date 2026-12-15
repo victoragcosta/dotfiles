@@ -4,6 +4,7 @@
     ./controllers.nix
     ./games.nix
     ./general.nix
+    ./git-wt-clone.nix
     ./mcp-servers.nix
     ./mongodb.nix
     ./neovim.nix

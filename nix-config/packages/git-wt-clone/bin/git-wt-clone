@@ -1,0 +1,334 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ORIGIN="origin"
+INITIAL_BRANCH=""
+WORKTREES=()
+ALL_WORKTREES=0
+NO_WORKTREE=0
+POSITIONALS=()
+
+usage() {
+  cat <<'EOF'
+Usage: git wt-clone [options] <repository> [<directory>]
+
+Clone a repository into a bare-repo worktree wrapper.
+
+The wrapper contains:
+  .bare/              shared git database (bare clone)
+  .git -> ./.bare     gitdir pointer so git works from the wrapper
+  .shared/            files symlinked into every worktree
+  new-worktree.sh     create another worktree (and sync .shared)
+  sync-shared.sh      link .shared/* into every worktree
+
+Options:
+  -b, --branch <branch>    initial branch worktree instead of the default branch
+  -w, --worktree <branch>  additional worktree to create (repeatable)
+      --all-worktrees      create a worktree for every remote branch
+      --no-worktree        only create the wrapper, without any worktree
+  -o, --origin <name>      remote name (default: origin)
+  -h, --help               show this help and exit
+
+If <directory> is omitted, its name is derived from <repository> like git clone.
+EOF
+}
+
+log() { printf '==> %s\n' "$*" >&2; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    -b|--branch)
+      [ "$#" -ge 2 ] || die "option '$1' requires a branch argument"
+      [ -n "$2" ] || die "branch name must not be empty"
+      INITIAL_BRANCH="$2"
+      shift 2
+      ;;
+    --branch=*)
+      INITIAL_BRANCH="${1#*=}"
+      [ -n "$INITIAL_BRANCH" ] || die "branch name must not be empty"
+      shift
+      ;;
+    -w|--worktree)
+      [ "$#" -ge 2 ] || die "option '$1' requires a branch argument"
+      [ -n "$2" ] || die "branch name must not be empty"
+      WORKTREES+=("$2")
+      shift 2
+      ;;
+    --worktree=*)
+      WORKTREES+=("${1#*=}")
+      [ -n "${WORKTREES[-1]}" ] || die "branch name must not be empty"
+      shift
+      ;;
+    -o|--origin)
+      [ "$#" -ge 2 ] || die "option '$1' requires a remote name argument"
+      [ -n "$2" ] || die "origin name must not be empty"
+      ORIGIN="$2"
+      shift 2
+      ;;
+    --origin=*)
+      ORIGIN="${1#*=}"
+      [ -n "$ORIGIN" ] || die "origin name must not be empty"
+      shift
+      ;;
+    --all-worktrees)
+      ALL_WORKTREES=1
+      shift
+      ;;
+    --no-worktree)
+      NO_WORKTREE=1
+      shift
+      ;;
+    --)
+      shift
+      while [ "$#" -gt 0 ]; do
+        POSITIONALS+=("$1")
+        shift
+      done
+      ;;
+    -?*)
+      die "unknown option: '$1' (try 'git wt-clone --help')"
+      ;;
+    *)
+      POSITIONALS+=("$1")
+      shift
+      ;;
+  esac
+done
+
+if [ "${#POSITIONALS[@]}" -lt 1 ]; then
+  usage >&2
+  die "missing repository argument"
+fi
+if [ "${#POSITIONALS[@]}" -gt 2 ]; then
+  die "too many arguments (expected <repository> [<directory>])"
+fi
+
+REPO="${POSITIONALS[0]}"
+TARGET_ARG="${POSITIONALS[1]:-}"
+[ -n "$REPO" ] || die "repository must not be empty"
+
+if [ "$NO_WORKTREE" -eq 1 ] && {
+  [ -n "$INITIAL_BRANCH" ] || [ "${#WORKTREES[@]}" -gt 0 ] || [ "$ALL_WORKTREES" -eq 1 ]
+}; then
+  die "--no-worktree cannot be combined with --branch, --worktree, or --all-worktrees"
+fi
+
+resolve_script_dir() {
+  local src resolved dir
+  src="${BASH_SOURCE[0]}"
+  if resolved="$(readlink -f -- "$src" 2>/dev/null)"; then
+    src="$resolved"
+  fi
+  dir="$(dirname -- "$src")"
+  (cd -- "$dir" && pwd)
+}
+
+SCRIPT_DIR="$(resolve_script_dir)"
+DATA_DIR="$SCRIPT_DIR/../share/git-wt-clone"
+if [ ! -d "$DATA_DIR" ]; then
+  die "helper scripts directory not found: $DATA_DIR"
+fi
+DATA_DIR="$(cd -- "$DATA_DIR" && pwd)"
+if [ ! -f "$DATA_DIR/new-worktree.sh" ] || [ ! -f "$DATA_DIR/sync-shared.sh" ]; then
+  die "helper scripts missing from $DATA_DIR"
+fi
+
+derive_dir_name() {
+  local repo="$1" base
+  while [ "${repo%/}" != "$repo" ]; do
+    repo="${repo%/}"
+  done
+  case "$repo" in
+    */*) base="${repo##*/}" ;;
+    *:*) base="${repo##*:}" ;;
+    *) base="$repo" ;;
+  esac
+  case "$base" in
+    *.git) base="${base%.git}" ;;
+  esac
+  printf '%s\n' "$base"
+}
+
+if [ -z "$TARGET_ARG" ]; then
+  TARGET_ARG="$(derive_dir_name "$REPO")"
+  [ -n "$TARGET_ARG" ] || die "could not derive destination directory from '$REPO'; specify <directory>"
+fi
+TARGET_DIR="$(realpath -m -- "$TARGET_ARG")"
+
+created_target=0
+target_was_empty=0
+success=0
+
+cleanup() {
+  local status=$? entry
+  trap - EXIT
+  if [ "$status" -ne 0 ] && [ "$success" -ne 1 ]; then
+    if [ "$created_target" -eq 1 ]; then
+      rm -rf -- "$TARGET_DIR"
+    elif [ "$target_was_empty" -eq 1 ] && [ -d "$TARGET_DIR" ]; then
+      shopt -s dotglob nullglob
+      for entry in "$TARGET_DIR"/*; do
+        rm -rf -- "$entry"
+      done
+    fi
+  fi
+  exit "$status"
+}
+trap cleanup EXIT
+
+if [ -e "$TARGET_DIR" ] || [ -L "$TARGET_DIR" ]; then
+  if [ -L "$TARGET_DIR" ] || [ ! -d "$TARGET_DIR" ]; then
+    die "destination path '$TARGET_ARG' exists and is not a directory"
+  fi
+  if [ -n "$(ls -A -- "$TARGET_DIR")" ]; then
+    die "destination path '$TARGET_ARG' already exists and is not an empty directory"
+  fi
+  target_was_empty=1
+else
+  mkdir -p -- "$TARGET_DIR"
+  created_target=1
+fi
+
+log "cloning $REPO into $TARGET_DIR/.bare"
+git clone --bare --quiet --origin "$ORIGIN" -- "$REPO" "$TARGET_DIR/.bare"
+
+printf 'gitdir: ./.bare\n' > "$TARGET_DIR/.git"
+
+# Bare clones do not fetch remote-tracking refs properly without this.
+git -C "$TARGET_DIR" config "remote.$ORIGIN.fetch" "+refs/heads/*:refs/remotes/$ORIGIN/*"
+
+log "fetching from $ORIGIN"
+git -C "$TARGET_DIR" fetch --quiet "$ORIGIN"
+
+if ! git -C "$TARGET_DIR" remote set-head "$ORIGIN" -a >/dev/null 2>&1; then
+  warn "could not set $ORIGIN/HEAD (empty repository or missing HEAD)"
+fi
+
+default_branch=""
+remote_head_ref="refs/remotes/$ORIGIN/HEAD"
+if head_target="$(git -C "$TARGET_DIR" symbolic-ref -q "$remote_head_ref" 2>/dev/null)"; then
+  prefix="refs/remotes/$ORIGIN/"
+  case "$head_target" in
+    "$prefix"*) default_branch="${head_target#"$prefix"}" ;;
+  esac
+fi
+if [ -z "$default_branch" ]; then
+  if head_target="$(git -C "$TARGET_DIR" symbolic-ref -q HEAD 2>/dev/null)"; then
+    case "$head_target" in
+      refs/heads/*)
+        candidate="${head_target#refs/heads/}"
+        if git -C "$TARGET_DIR" show-ref --verify --quiet "refs/heads/$candidate"; then
+          default_branch="$candidate"
+        fi
+        ;;
+    esac
+  fi
+fi
+
+if [ -n "$default_branch" ]; then
+  git -C "$TARGET_DIR" symbolic-ref HEAD "refs/heads/$default_branch"
+else
+  warn "could not determine the remote's default branch; creating wrapper without a default worktree"
+fi
+
+# Give every local branch upstream tracking when a matching remote ref exists.
+while IFS= read -r ref; do
+  [ -n "$ref" ] || continue
+  branch="${ref#refs/heads/}"
+  if git -C "$TARGET_DIR" show-ref --verify --quiet "refs/remotes/$ORIGIN/$branch"; then
+    git -C "$TARGET_DIR" config "branch.$branch.remote" "$ORIGIN"
+    git -C "$TARGET_DIR" config "branch.$branch.merge" "refs/heads/$branch"
+  fi
+done < <(git -C "$TARGET_DIR" for-each-ref --format='%(refname)' refs/heads)
+
+REQUESTED=()
+if [ "$NO_WORKTREE" -eq 0 ]; then
+  if [ "$ALL_WORKTREES" -eq 1 ]; then
+    prefix="refs/remotes/$ORIGIN/"
+    while IFS= read -r ref; do
+      [ -n "$ref" ] || continue
+      case "$ref" in
+        "$prefix"*) branch="${ref#"$prefix"}" ;;
+        *) continue ;;
+      esac
+      [ "$branch" = "HEAD" ] && continue
+      REQUESTED+=("$branch")
+    done < <(git -C "$TARGET_DIR" for-each-ref --format='%(refname)' "refs/remotes/$ORIGIN")
+  fi
+  if [ -n "$INITIAL_BRANCH" ]; then
+    REQUESTED+=("$INITIAL_BRANCH")
+  elif [ "$ALL_WORKTREES" -eq 0 ] && [ -n "$default_branch" ]; then
+    REQUESTED+=("$default_branch")
+  fi
+  if [ "${#WORKTREES[@]}" -gt 0 ]; then
+    REQUESTED+=("${WORKTREES[@]}")
+  fi
+fi
+
+DEDUPED=()
+for branch in "${REQUESTED[@]}"; do
+  duplicate=0
+  for existing in "${DEDUPED[@]}"; do
+    if [ "$branch" = "$existing" ]; then
+      duplicate=1
+      break
+    fi
+  done
+  if [ "$duplicate" -eq 0 ]; then
+    DEDUPED+=("$branch")
+  fi
+done
+REQUESTED=("${DEDUPED[@]}")
+
+CREATED_WORKTREES=()
+for branch in "${REQUESTED[@]}"; do
+  if ! git check-ref-format --branch "$branch" >/dev/null 2>&1; then
+    die "invalid branch name: '$branch'"
+  fi
+  if ! git -C "$TARGET_DIR" show-ref --verify --quiet "refs/heads/$branch"; then
+    if git -C "$TARGET_DIR" show-ref --verify --quiet "refs/remotes/$ORIGIN/$branch"; then
+      git -C "$TARGET_DIR" branch --quiet -- "$branch" "refs/remotes/$ORIGIN/$branch"
+      git -C "$TARGET_DIR" config "branch.$branch.remote" "$ORIGIN"
+      git -C "$TARGET_DIR" config "branch.$branch.merge" "refs/heads/$branch"
+    else
+      die "branch '$branch' not found locally or on $ORIGIN"
+    fi
+  fi
+  log "creating worktree $branch"
+  git -C "$TARGET_DIR" worktree add --quiet "$TARGET_DIR/$branch" "$branch"
+  CREATED_WORKTREES+=("$branch")
+done
+
+mkdir -p -- "$TARGET_DIR/.shared"
+cp -- "$DATA_DIR/new-worktree.sh" "$TARGET_DIR/new-worktree.sh"
+cp -- "$DATA_DIR/sync-shared.sh" "$TARGET_DIR/sync-shared.sh"
+chmod +x -- "$TARGET_DIR/new-worktree.sh" "$TARGET_DIR/sync-shared.sh"
+
+success=1
+
+printf '\nCreated worktree wrapper: %s\n' "$TARGET_DIR"
+if [ "${#CREATED_WORKTREES[@]}" -eq 0 ]; then
+  printf 'Worktrees: (none)\n'
+else
+  printf 'Worktrees:\n'
+  for branch in "${CREATED_WORKTREES[@]}"; do
+    printf '  - %s\n' "$branch"
+  done
+fi
+printf '\nNext steps:\n'
+if [ "${#CREATED_WORKTREES[@]}" -gt 0 ]; then
+  printf '  cd -- %q\n' "$TARGET_DIR/${CREATED_WORKTREES[0]}"
+else
+  printf '  cd -- %q\n' "$TARGET_DIR"
+fi
+printf '  ./new-worktree.sh <branch> --new   # create another worktree\n'
+printf '  ./sync-shared.sh                   # link .shared/* into every worktree\n'
