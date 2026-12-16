@@ -23,7 +23,7 @@
           spotify
           orca-slicer
           zapzap
-          (stable-pkgs.discord.override {
+          (discord.override {
             # On cubobook, Discord's bundled Electron defaults to the first DRM
             # render node, which is the NVIDIA dGPU (renderD128). KWin composites
             # on the AMD iGPU, so screen-share dma-bufs allocated on the dGPU
