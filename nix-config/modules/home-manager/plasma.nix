@@ -1,5 +1,6 @@
 {
   lib,
+  config,
   ...
 }:
 
@@ -13,7 +14,12 @@
 
     # System Settings > Appearance > Wallpaper
     workspace = {
-      wallpaper = ./files/wallpapers/japan.jpg;
+      # Point at the home-manager-managed wallpaper (shared with Ghostty)
+      # instead of ./files/... — plasma-manager stringifies path values into
+      # /nix/store/<flake-source>-source/..., which is not stable and gets
+      # garbage collected. `/. + ...` builds a path value from the home
+      # directory string without copying the file into the nix store.
+      wallpaper = /. + config.xdg.dataHome + "/wallpapers/japan.jpg";
       wallpaperFillMode = "preserveAspectCrop";
     };
 

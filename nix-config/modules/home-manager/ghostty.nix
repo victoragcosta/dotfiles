@@ -7,5 +7,4 @@ lib.mkIf osConfig.my.desktop.enable {
   };
 
   xdg.configFile."ghostty/config".source = ./files/ghostty/config;
-  xdg.dataFile."wallpapers/japan.jpg".source = ./files/wallpapers/japan.jpg;
 }

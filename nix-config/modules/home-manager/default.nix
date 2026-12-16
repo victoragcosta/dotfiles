@@ -5,6 +5,7 @@
     ./fish.nix
     ./starship.nix
     ./ghostty.nix
+    ./wallpaper.nix
     ./zellij.nix
   ];
 
