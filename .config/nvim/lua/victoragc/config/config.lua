@@ -77,7 +77,7 @@ vim.opt.fixeol = true
 vim.g.editorconfig = true
 
 -- Let me know when I'm reaching the limit column
-vim.opt_global.colorcolumn = { 81, '+1' }
+vim.opt_global.colorcolumn = "81,+1"
 
 -- Preview substitutions live, as you type!
 vim.opt.inccommand = 'split'
