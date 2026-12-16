@@ -1,0 +1,8 @@
+theme = TokyoNight Night
+background-image = /home/cubo/.local/share/wallpapers/japan.jpg
+background-image-fit = cover
+background-image-opacity = 0.3
+command = zellij -l welcome
+keybind = ctrl+tab=unbind
+keybind = ctrl+shift+tab=unbind
+keybind = ctrl+shift+t=unbind

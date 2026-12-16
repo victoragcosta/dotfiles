@@ -6,7 +6,7 @@
 }:
 {
   imports = [
-    ../headless.nix
+    ../../modules/nixos/headless-host.nix
     (modulesPath + "/installer/sd-card/sd-image-aarch64.nix")
     ./hardware-configuration.nix
   ];

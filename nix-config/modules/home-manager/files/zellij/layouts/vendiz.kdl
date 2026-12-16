@@ -1,0 +1,35 @@
+layout {
+    default_tab_template {
+        pane size=1 borderless=true {
+            plugin location="tab-bar"
+        }
+        children
+        pane size=1 borderless=true {
+            plugin location="status-bar"
+        }
+    }
+
+    tab name="vendiz" cwd="/home/cubo/taike/Vendiz" {
+        pane
+    }
+
+    tab name="git" cwd="/home/cubo/taike/Vendiz" {
+        pane stacked=true {
+            pane name="app" cwd="/home/cubo/taike/Vendiz/App" command="lazygit"
+            pane name="server" cwd="/home/cubo/taike/Vendiz/Server" command="lazygit"
+        }
+    }
+
+    tab name="dev" cwd="/home/cubo/taike/Vendiz" {
+        pane split_direction="vertical" {
+            pane name="app" cwd="/home/cubo/taike/Vendiz/App/feat/aprovacao-de-entregaveis-cliente" command="pnpm" {
+                args "dev"
+                start_suspended true
+            }
+            pane name="server" cwd="/home/cubo/taike/Vendiz/Server/feat/aprovacao-de-entregaveis-cliente" command="nix" {
+                args "develop" "--command" "pnpm" "dev"
+                start_suspended true
+            }
+        }
+    }
+}

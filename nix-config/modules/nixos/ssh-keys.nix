@@ -11,7 +11,7 @@
   ...
 }:
 let
-  keysDir = ../keys;
+  keysDir = ../../keys;
 
   keyFiles = lib.filter (name: !(lib.hasPrefix "." name)) (
     builtins.attrNames (

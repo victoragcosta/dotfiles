@@ -28,7 +28,7 @@ let
   mkMcpWrapper = name: packageSpec: mkMcpWrapperWithArgs { inherit name packageSpec; };
 
   # Brave is the only Chrome-family browser installed system-wide (see
-  # configs/base.nix). This launcher opens an ordinary visible window on a
+  # modules/nixos/base.nix). This launcher opens an ordinary visible window on a
   # dedicated profile with the DevTools endpoint enabled, so the user and the
   # agent drive the same browser and ~/.cache/brave-debug keeps logins across
   # restarts. The everyday profile cannot be used for this: Chromium >= 136

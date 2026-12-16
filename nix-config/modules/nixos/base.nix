@@ -66,7 +66,6 @@
   hardware.xpadneo.enable = true;
 
   environment.systemPackages = with pkgs; [
-    ghostty
     brave
     vlc
     # torrential # removed
@@ -91,7 +90,7 @@
     appimage.enable = lib.mkDefault true;
   };
 
-  # Enables my VR configuration at ../home/vr.nix if this is set to true
+  # Enables my VR configuration at ../vr.nix if this is set to true
   my.vr = {
     enable = lib.mkDefault false;
     programs = {

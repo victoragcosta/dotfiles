@@ -1,0 +1,38 @@
+// Zellij configuration (referenced from modules/home-manager/zellij.nix)
+// See https://zellij.dev/documentation/configuration
+
+default_mode "normal"
+default_shell "fish"
+theme "tokyo-night"
+session_serialization true
+on_force_close "detach"
+
+keybinds {
+    // Fish uses Ctrl+s for pager search; move Zellij's scroll mode to Ctrl+Alt+s.
+    unbind "Ctrl s"
+
+    shared_except "scroll" "search" "locked" {
+        bind "Ctrl Alt s" { SwitchToMode "Scroll"; }
+    }
+
+    scroll {
+        bind "Ctrl Alt s" { SwitchToMode "Normal"; }
+    }
+
+    search {
+        bind "Ctrl Alt s" { SwitchToMode "Normal"; }
+    }
+
+    // Ghostty's native tab bindings are unbound so these reach Zellij.
+    normal {
+        bind "Ctrl Tab" { GoToNextTab; }
+        bind "Ctrl Shift Tab" { GoToPreviousTab; }
+        bind "Ctrl Shift t" { NewTab; }
+    }
+
+    locked {
+        bind "Ctrl Tab" { GoToNextTab; }
+        bind "Ctrl Shift Tab" { GoToPreviousTab; }
+        bind "Ctrl Shift t" { NewTab; }
+    }
+}

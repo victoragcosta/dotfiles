@@ -16,8 +16,8 @@ environment: check what is actually installed before writing commands.
 
 ## Conventions
 
-- The shell is zsh and commands may run non-interactively, so do not rely on
-  aliases.
+- The shell is fish and commands may run non-interactively, so do not rely on
+  abbreviations or aliases.
 - Prefer `rg` over `grep -R` and `fd` over `find`.
 
 ## Temporary files

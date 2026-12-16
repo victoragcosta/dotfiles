@@ -11,8 +11,8 @@
 {
   imports = [
     # Include the results of the hardware scan.
-    ../base.nix
-    ../tablets.nix
+    ../../modules/nixos/base.nix
+    ../../modules/nixos/tablets.nix
     ./hardware-configuration.nix
   ];
 

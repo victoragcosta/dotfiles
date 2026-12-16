@@ -38,8 +38,8 @@
           hostname,
           config,
           system ? "x86_64-linux",
-          homeModules ? [ ./home/default.nix ],
-          homeConfig ? ./home/home.nix,
+          homeModules ? [ ./modules/nixos/profiles/desktop.nix ],
+          homeConfig ? ./modules/home-manager/default.nix,
           ...
         }:
         let
@@ -98,7 +98,7 @@
           hostname = "cubopi";
           system = "aarch64-linux";
           config = ./configs/cubopi/configuration.nix;
-          homeModules = [ ./home/headless.nix ];
+          homeModules = [ ./modules/nixos/profiles/headless.nix ];
         };
       };
 

@@ -1,11 +1,21 @@
-{ lib, ... }: {
+{
+  lib,
+  ...
+}:
 
+{
   # To easily find changed configurations you can run
   # `nix run github:nix-community/plasma-manager/trunk#rc2nix > plasma.nix`
 
   # Enable and configure Plasma settings
   programs.plasma = {
     enable = lib.mkDefault true;
+
+    # System Settings > Appearance > Wallpaper
+    workspace = {
+      wallpaper = ./files/wallpapers/japan.jpg;
+      wallpaperFillMode = "preserveAspectCrop";
+    };
 
     #
     # System Settings (Mimic System Settings GUI order)
@@ -92,7 +102,7 @@
       # When not connected to a charger
       battery = {
         autoSuspend.action = "hibernate";
-        autoSuspend.idleTimeout = 5 * 60; # 5 min in s
+        autoSuspend.idleTimeout = 5 * 60;
         dimDisplay.enable = true;
         dimDisplay.idleTimeout = 1 * 60; # 1 min in s
         inhibitLidActionWhenExternalMonitorConnected = true;
@@ -133,15 +143,4 @@
     };
 
   };
-
-  # Set Home Manager state version to match NixOS system.stateVersion
-  home.stateVersion = lib.mkDefault "25.05";
-
-  # Home Manager needs a bit of information about you and the paths it should
-  # manage.
-  home.username = "cubo";
-  home.homeDirectory = "/home/cubo";
-
-  # Optional: Allow Home Manager to manage itself
-  programs.home-manager.enable = true;
 }

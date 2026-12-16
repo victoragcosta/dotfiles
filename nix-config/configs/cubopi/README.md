@@ -15,8 +15,8 @@ binary cache.
 
 ## SSH keys
 
-Keys are shared by every host in the flake: `configs/ssh-keys.nix` (imported
-from `configs/common.nix`) installs every public key file in the flake's
+Keys are shared by every host in the flake: `modules/nixos/ssh-keys.nix` (imported
+from `modules/nixos/common.nix`) installs every public key file in the flake's
 `keys/` directory as an authorized key for `cubo`. To add or rotate keys:
 
 ```bash
@@ -104,7 +104,7 @@ been verified.
 
 ### Tailscale
 
-Tailscale is enabled at boot through `home/programs/tailscale.nix`, but unless
+Tailscale is enabled at boot through `modules/nixos/programs/tailscale.nix`, but unless
 `authKeyFile` is configured the node still needs a one-time login:
 
 ```bash
